@@ -385,10 +385,32 @@ end
 
 -- Time ----------------------------------------------------------------------------------------
 
-local known = {}
+local known, knownTop = {}, {}
+
+-- Eggs and dragons come and go as whole models two levels below the map. Comparing only those
+-- first avoids walking every part on every frame.
+local function topLevelChanged(map)
+	local top, count, changed = {}, 0, false
+	for _, group in map:GetChildren() do
+		if group:IsA("BasePart") then
+			continue
+		end
+		for _, child in group:GetChildren() do
+			top[child] = true
+			count += 1
+			changed = changed or not knownTop[child]
+		end
+	end
+	for _ in knownTop do
+		count -= 1
+	end
+	knownTop = top
+	return changed or count ~= 0
+end
+
 local function pumpDescendants()
 	local map = game:GetService("Workspace"):FindFirstChild("Map")
-	if not map or not Harness.localPlayer then
+	if not map or not Harness.localPlayer or not topLevelChanged(map) then
 		return
 	end
 	local current = {}
