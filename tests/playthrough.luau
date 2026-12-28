@@ -1,0 +1,394 @@
+-- Plays the real server and client scripts end to end with fake players.
+local Harness = require("./harness")
+local process = require("@lune/process")
+local serde = require("@lune/serde")
+
+local test, equal, advance = Harness.test, Harness.equal, Harness.advance
+local game = Harness.open(process.args[1])
+local shared = game.ReplicatedStorage.Shared
+local serverScript = game.ServerScriptService.Server
+local server, client = Harness.newContext(), Harness.newContext()
+client.require(shared.Monetization).Products.cashSmall.id = 77
+local Config = server.require(shared.Config)
+local Layout = server.require(shared.Layout)
+local Monetization = server.require(shared.Monetization)
+Monetization.Products.cashSmall.id = 77 -- pretend one product was set up
+
+local alice = Harness.newPlayer(1, "Alice")
+local bob = Harness.newPlayer(2, "Bob")
+local PlayerData, Eggs, Plots, Profile, world
+
+local function profileOf(player)
+	return PlayerData.get(player).profile
+end
+
+local function give(player, ...)
+	local session = PlayerData.get(player)
+	for _, species in { ... } do
+		PlayerData.set(session, Profile.addPet(session.profile, { id = 0, species = species }, {}))
+	end
+	Plots.render(player)
+end
+
+local function setCash(player, cash)
+	local session = PlayerData.get(player)
+	PlayerData.set(session, Profile.addCash(session.profile, cash - session.profile.cash))
+end
+
+local function goHome(player, pad)
+	local spot = Layout.plotToWorld(player:GetAttribute("PlotIndex"), pad or { x = 0, z = 0 })
+	Harness.moveTo(player, spot.x, spot.z)
+end
+
+local function nestIn(zone)
+	for _, nest in Eggs.nests() do
+		if nest.zone == zone and nest.species then
+			return nest
+		end
+	end
+	error("no egg in zone " .. zone)
+end
+
+local function grab(player, zone)
+	local nest = nestIn(zone)
+	Harness.moveTo(player, nest.position.X, nest.position.Z)
+	Harness.signal(nest.model:FindFirstChild("ProximityPrompt", true), "Triggered"):Fire(player)
+end
+
+local function waitForPhase(phase)
+	assert(Harness.advanceUntil(90, function()
+		return world:GetAttribute("Phase") == phase
+	end), "never reached " .. phase)
+end
+
+local function petModel(player, index)
+	local plot = game.Workspace.Map["Plot" .. player:GetAttribute("PlotIndex")]
+	local found = {}
+	for _, child in plot:GetChildren() do
+		if child.Name == "Pet" then
+			table.insert(found, child)
+		end
+	end
+	return found[index], #found
+end
+
+local function press(prompt, player)
+	assert(prompt, "prompt is missing")
+	Harness.signal(prompt, "Triggered"):Fire(player)
+end
+
+local function stealFirst(thief, victim)
+	local model = petModel(victim, 1)
+	Harness.moveTo(thief, model.WorldPivot.Position.X, model.WorldPivot.Position.Z)
+	press(model:FindFirstChild("StealPrompt", true), thief)
+end
+
+local function sawNotice(text)
+	for _, entry in Harness.remoteLog do
+		if entry.remote == "Notice" and string.find(entry.args[1].text, text, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+
+test("the server boots and builds the map", function()
+	server.start(serverScript)
+	advance(1)
+	PlayerData = server.require(serverScript.Services.PlayerData)
+	Eggs = server.require(serverScript.Services.Eggs)
+	Plots = server.require(serverScript.Services.Plots)
+	Profile = server.require(shared.Profile)
+	world = game.ReplicatedStorage.WorldState
+	Harness.syncPositions(game.Workspace.Map)
+	assert(game.Workspace.Map.Dragon.Jaw)
+	equal(#Eggs.nests(), #Config.Zones * Config.NestsPerZone)
+	equal(world:GetAttribute("Phase"), "Sleep")
+end)
+
+test("a player joins, gets a base and spawns in it", function()
+	Harness.localPlayer = alice
+	game:GetService("Players").LocalPlayer = alice
+	Harness.join(alice)
+	client.start(game.StarterPlayer.StarterPlayerScripts.Client)
+	advance(1)
+	equal(alice:GetAttribute("PlotIndex"), 1)
+	local position = alice.Character.HumanoidRootPart.Position
+	equal(Layout.isInPlot(1, position.X, position.Z), true)
+	equal(alice.Character.Humanoid.WalkSpeed, Config.BaseWalkSpeed)
+	equal(alice.leaderstats.Cash.Value, "$0")
+	assert(alice.Backpack:FindFirstChild("Bonk Hammer"))
+	assert(alice.PlayerGui.Hud:FindFirstChild("Upgrades"), "client interface is missing")
+end)
+
+test("every window opens, fills and closes", function()
+	local hud = alice.PlayerGui.Hud
+	local function click(button)
+		Harness.signal(button, "Activated"):Fire()
+	end
+	local opened = 0
+	for _, button in hud:GetDescendants() do
+		if not button:IsA("TextButton") or button.Text == "X" then
+			continue
+		end
+		local name = string.match(button.Text, "%a+$")
+		local panel = name and hud:FindFirstChild(name)
+		if panel and button.Parent.Parent == hud then
+			click(button)
+			equal(panel.Visible, true, name)
+			click(panel:FindFirstChildOfClass("TextButton"))
+			equal(panel.Visible, false, name)
+			opened += 1
+		end
+	end
+	equal(opened, 4, "windows including the shop")
+	local cards = 0
+	for _, child in hud.Index:FindFirstChildOfClass("ScrollingFrame"):GetChildren() do
+		cards += if child:IsA("Frame") then 1 else 0
+	end
+	equal(cards, #Config.SpeciesList)
+end)
+
+test("grabbing an egg fills the backpack and makes noise", function()
+	local before = world:GetAttribute("Meter")
+	grab(alice, 1)
+	equal(alice:GetAttribute("EggsCarried"), 1)
+	assert(world:GetAttribute("Meter") > before)
+	assert(alice.Character:FindFirstChild("Egg"), "egg is not visible on the player")
+	grab(alice, 1)
+	equal(alice:GetAttribute("EggsCarried"), 1, "over capacity")
+end)
+
+test("teleporting home with an egg does not count", function()
+	grab(alice, 6)
+	equal(alice:GetAttribute("EggsCarried"), 1)
+	server.require(serverScript.Services.Carry).takeEggs(alice)
+	grab(alice, 6)
+	goHome(alice)
+	advance(0.5)
+	equal(alice:GetAttribute("EggsCarried"), 0)
+	equal(#profileOf(alice).pets, 0)
+end)
+
+test("a delivered egg hatches, earns and pays out on the pad", function()
+	grab(alice, 1)
+	Harness.moveTo(alice, 0, 20)
+	advance(8)
+	goHome(alice)
+	advance(0.5)
+	equal(#profileOf(alice).pets, 1)
+	assert(profileOf(alice).pets[1].hatchAt)
+	advance(Config.Zones[1].hatchSeconds + 5)
+	equal(profileOf(alice).pets[1].hatchAt, nil)
+	assert(profileOf(alice).pending > 0)
+	goHome(alice, Layout.CollectPad)
+	advance(0.5)
+	assert(profileOf(alice).cash > 0, "nothing collected")
+end)
+
+test("grabbing from far away is ignored", function()
+	local nest = nestIn(2)
+	Harness.moveTo(alice, 0, 20)
+	press(nest.model:FindFirstChild("ProximityPrompt", true), alice)
+	equal(alice:GetAttribute("EggsCarried"), 0)
+end)
+
+test("fire burns the open canyon but not shelters or the hub", function()
+	Harness.join(bob)
+	advance(1)
+	waitForPhase("Stir")
+	local shelter = Layout.alcoves()[1]
+	Harness.moveTo(bob, shelter.side * (Layout.HalfWidth + 9), shelter.z)
+	grab(alice, 1)
+	waitForPhase("Rest")
+	equal(Harness.isAlive(alice), false)
+	equal(alice:GetAttribute("EggsCarried"), 0)
+	equal(Harness.isAlive(bob), true)
+	advance(5)
+	equal(Harness.isAlive(alice), true, "respawned")
+	equal(alice.Character.Humanoid.WalkSpeed, Config.BaseWalkSpeed)
+end)
+
+test("hot zones hurt without a suit and are fine with one", function()
+	waitForPhase("Sleep")
+	Harness.moveTo(alice, 0, -130)
+	advance(2)
+	assert(alice.Character.Humanoid.Health < 100)
+	equal(alice:GetAttribute("Overheating"), true)
+	setCash(alice, 1000)
+	game.ReplicatedStorage.Remotes.Action:FireServer("upgrade", "suit")
+	equal(profileOf(alice).upgrades.suit, 1)
+	local health = alice.Character.Humanoid.Health
+	advance(2)
+	equal(alice.Character.Humanoid.Health, health)
+end)
+
+test("hostile remote calls do nothing", function()
+	local before = profileOf(alice)
+	local action = game.ReplicatedStorage.Remotes.Action
+	action:FireServer()
+	action:FireServer("upgrade")
+	action:FireServer("upgrade", { "speed" })
+	action:FireServer("upgrade", "__index")
+	action:FireServer(42, {})
+	equal(profileOf(alice), before)
+	advance(1.1)
+	setCash(alice, 1e12)
+	for _ = 1, 40 do
+		action:FireServer("upgrade", "speed")
+	end
+	assert(profileOf(alice).upgrades.speed <= 10, "rate limit is not working")
+	advance(1.1)
+end)
+
+test("small bases are protected, bigger ones can be robbed", function()
+	goHome(bob, { x = 0, z = -13 })
+	give(bob, "cinderpup")
+	stealFirst(alice, bob)
+	equal(alice:GetAttribute("IsThief"), false)
+	assert(sawNotice("New players are protected"))
+	give(bob, "pebblefang", "toastwing")
+	stealFirst(alice, bob)
+	equal(alice:GetAttribute("IsThief"), true)
+	advance(0.1)
+	equal(select(2, petModel(bob)), 3, "marker stays on the pedestal")
+end)
+
+test("a bonk sends the stolen dragon home", function()
+	local target = alice.Character.HumanoidRootPart.Position
+	Harness.moveTo(bob, target.X + 60, target.Z)
+	local hammer = bob.Backpack["Bonk Hammer"]
+	Harness.signal(hammer, "Activated"):Fire()
+	equal(alice:GetAttribute("IsThief"), true, "out of range")
+	advance(1)
+	Harness.moveTo(bob, target.X + 5, target.Z)
+	Harness.signal(hammer, "Activated"):Fire()
+	equal(alice:GetAttribute("IsThief"), false)
+	equal(#profileOf(bob).pets, 3)
+	local model = petModel(bob, 3)
+	assert(model:FindFirstChild("StealPrompt", true), "pedestal was not restored")
+end)
+
+test("the owner cannot sell a dragon that is being stolen", function()
+	stealFirst(alice, bob)
+	equal(alice:GetAttribute("IsThief"), true)
+	local id = server.require(serverScript.Services.Carry).theft(alice).petId
+	Plots.sell(bob, bob, id)
+	equal(#profileOf(bob).pets, 3)
+end)
+
+test("bringing it home moves the dragon exactly once", function()
+	local before = #profileOf(alice).pets
+	goHome(alice)
+	advance(1)
+	equal(#profileOf(alice).pets, before + 1)
+	equal(#profileOf(bob).pets, 2)
+	equal(alice:GetAttribute("IsThief"), false)
+end)
+
+test("a shield blocks thieves", function()
+	give(bob, "mossling")
+	goHome(bob, Layout.ShieldPad)
+	advance(0.5)
+	stealFirst(alice, bob)
+	equal(alice:GetAttribute("IsThief"), false)
+	assert(sawNotice("This base is shielded"))
+	goHome(bob, { x = 0, z = -13 })
+	advance(Config.ShieldSeconds + 1)
+	stealFirst(alice, bob)
+	equal(alice:GetAttribute("IsThief"), true)
+end)
+
+test("when the owner leaves mid-theft they keep the dragon", function()
+	Harness.leave(bob)
+	advance(1)
+	equal(alice:GetAttribute("IsThief"), false)
+	local saved = serde.decode("json", Harness.stores.Profiles_v1.player_2)
+	equal(#saved.profile.pets, 3)
+	equal(saved.lock, nil)
+end)
+
+test("selling pays only the owner", function()
+	local pets = #profileOf(alice).pets
+	local cash = profileOf(alice).cash
+	local prompt = petModel(alice, 1):FindFirstChild("SellPrompt", true)
+	press(prompt, alice)
+	equal(#profileOf(alice).pets, pets - 1)
+	assert(profileOf(alice).cash > cash)
+end)
+
+test("progress survives leaving and dragons work offline", function()
+	give(alice, "magmaw")
+	local before = profileOf(alice)
+	Harness.leave(alice)
+	advance(600)
+	alice = Harness.newPlayer(1, "Alice")
+	Harness.localPlayer = nil
+	Harness.join(alice)
+	advance(1)
+	local after = profileOf(alice)
+	equal(after.cash, before.cash)
+	equal(#after.pets, #before.pets)
+	equal(after.upgrades.suit, 1)
+	assert(after.pending > before.pending)
+	assert(sawNotice("Welcome back"))
+end)
+
+test("rebirth works through the remote", function()
+	setCash(alice, Config.RebirthBaseCost)
+	Harness.signal(game.ReplicatedStorage.Remotes.Action, "OnServerEvent"):Fire(alice, "rebirth")
+	equal(profileOf(alice).rebirths, 1)
+	equal(profileOf(alice).cash, 0)
+end)
+
+test("a purchase pays out once, even when saving fails at first", function()
+	local process = game:GetService("MarketplaceService").ProcessReceipt
+	local receipt = { PlayerId = 1, ProductId = 77, PurchaseId = "abc" }
+	local answer
+	Harness.storeFails = true
+	Harness.spawn(function()
+		answer = process(receipt)
+	end)
+	advance(10)
+	equal(answer, Harness.roblox.Enum.ProductPurchaseDecision.NotProcessedYet)
+	local cash = profileOf(alice).cash
+	assert(cash >= 1000)
+	Harness.storeFails = false
+	Harness.spawn(function()
+		answer = process(receipt)
+	end)
+	equal(answer, Harness.roblox.Enum.ProductPurchaseDecision.PurchaseGranted)
+	equal(profileOf(alice).cash, cash)
+	receipt.ProductId = 0
+	equal(process(receipt), Harness.roblox.Enum.ProductPurchaseDecision.NotProcessedYet)
+end)
+
+test("a save that is open on another server is not touched", function()
+	local other = { profile = { cash = 5 }, lock = { server = "server-B", time = 2e9 } }
+	Harness.stores.Profiles_v1.player_3 = serde.encode("json", other)
+	local carol = Harness.newPlayer(3, "Carol")
+	Harness.join(carol)
+	advance(60)
+	assert(Harness.kickReason(carol), "should have been turned away")
+	equal(serde.decode("json", Harness.stores.Profiles_v1.player_3).lock.server, "server-B")
+end)
+
+test("the blood moon starts by itself", function()
+	assert(Harness.advanceUntil(Config.BloodMoonEvery + 5, function()
+		return world:GetAttribute("BloodMoonUntil") > 0
+	end))
+end)
+
+test("shutting down saves everyone and frees the locks", function()
+	Harness.spawn(Harness.close)
+	advance(1)
+	equal(serde.decode("json", Harness.stores.Profiles_v1.player_1).lock, nil)
+end)
+
+if #Harness.errors > 0 then
+	print(`\n{#Harness.errors} script errors, first one:\n{Harness.errors[1]}`)
+end
+for _, warning in Harness.warnings do
+	print("warn: " .. warning)
+end
+process.exit(if Harness.finish() and #Harness.errors == 0 then 0 else 1)

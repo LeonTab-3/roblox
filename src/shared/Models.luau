@@ -1,0 +1,164 @@
+--!strict
+-- Eggs and baby dragons built from plain parts, so the game needs no uploaded assets.
+-- Models have their pivot at the feet and face -Z.
+
+local Config = require(script.Parent.Config)
+
+local Models = {}
+
+local BLACK = Color3.fromRGB(18, 16, 22)
+local WHITE = Color3.new(1, 1, 1)
+local BOSS_RARITY_SCALE = { Legendary = 1.12, Mythic = 1.25, Secret = 0.8 }
+
+type Look = { color: Color3, material: Enum.Material?, transparency: number? }
+
+local function blob(parent: Instance, name: string, size: Vector3, cframe: CFrame, look: Look): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Size = size
+	part.CFrame = cframe
+	part.Color = look.color
+	part.Material = look.material or Enum.Material.SmoothPlastic
+	part.Transparency = look.transparency or 0
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanTouch = false
+	part.CanQuery = false
+	part.CastShadow = false
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = part
+	part.Parent = parent
+	return part
+end
+
+local function wedge(parent: Instance, name: string, size: Vector3, cframe: CFrame, look: Look): WedgePart
+	local part = Instance.new("WedgePart")
+	part.Name = name
+	part.Size = size
+	part.CFrame = cframe
+	part.Color = look.color
+	part.Material = look.material or Enum.Material.SmoothPlastic
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanTouch = false
+	part.CanQuery = false
+	part.CastShadow = false
+	part.Parent = parent
+	return part
+end
+
+local function newModel(name: string): Model
+	local model = Instance.new("Model")
+	model.Name = name
+	model.WorldPivot = CFrame.new()
+	return model
+end
+
+function Models.egg(species: Config.Species): Model
+	local model = newModel("Egg")
+	local rarityColor = Config.RarityColors[species.rarity]
+	blob(model, "Shell", Vector3.new(2.5, 3.2, 2.5), CFrame.new(0, 1.6, 0), { color = species.color })
+	for index = 0, 4 do
+		local angle = index * math.pi * 2 / 5
+		local height = 1.1 + (index % 3) * 0.5
+		local position = Vector3.new(math.cos(angle) * 1.02, height, math.sin(angle) * 1.02)
+		blob(model, "Spot", Vector3.new(0.7, 0.7, 0.7), CFrame.new(position), { color = species.accent })
+	end
+	blob(
+		model,
+		"Glow",
+		Vector3.new(3.6, 0.3, 3.6),
+		CFrame.new(0, 0.15, 0),
+		{ color = rarityColor, material = Enum.Material.Neon, transparency = 0.35 }
+	)
+	return model
+end
+
+local function addFace(model: Model, accent: Look, s: number)
+	for _, side in { -1, 1 } do
+		blob(
+			model,
+			"EyeWhite",
+			Vector3.new(0.62, 0.74, 0.4) * s,
+			CFrame.new(side * 0.48 * s, 2.75 * s, -1.5 * s),
+			{ color = WHITE }
+		)
+		blob(
+			model,
+			"Pupil",
+			Vector3.new(0.34, 0.46, 0.25) * s,
+			CFrame.new(side * 0.45 * s, 2.72 * s, -1.66 * s),
+			{ color = BLACK }
+		)
+		wedge(
+			model,
+			"Horn",
+			Vector3.new(0.28, 0.85, 0.4) * s,
+			CFrame.new(side * 0.5 * s, 3.55 * s, -0.55 * s) * CFrame.Angles(math.rad(25), 0, side * -0.25),
+			accent
+		)
+	end
+	blob(model, "Snout", Vector3.new(1.0, 0.6, 0.8) * s, CFrame.new(0, 2.25 * s, -1.65 * s), accent)
+end
+
+local function addLimbs(model: Model, body: Look, accent: Look, s: number)
+	for _, side in { -1, 1 } do
+		blob(model, "Foot", Vector3.new(0.75, 0.6, 1) * s, CFrame.new(side * 0.6 * s, 0.3 * s, -0.25 * s), body)
+		wedge(
+			model,
+			"Wing",
+			Vector3.new(0.14, 1.5, 1.7) * s,
+			CFrame.new(side * 1.35 * s, 2.0 * s, 0.75 * s) * CFrame.Angles(0, side * 0.9, side * -0.75),
+			accent
+		)
+	end
+	for index = 1, 4 do
+		local size = (0.95 - index * 0.17) * s
+		local position = Vector3.new(0, (0.75 + index * 0.13) * s, (0.75 + index * 0.5) * s)
+		blob(model, "Tail", Vector3.new(size, size, size), CFrame.new(position), body)
+	end
+end
+
+function Models.dragonling(species: Config.Species, mutationId: string?): Model
+	local model = newModel("Dragonling")
+	local mutation = Config.MutationById[mutationId or ""]
+	local s = BOSS_RARITY_SCALE[species.rarity] or 1
+	local body: Look = { color = species.color }
+	if mutation and mutation.color then
+		local material = if mutation.id == "golden" then Enum.Material.Metal else Enum.Material.Neon
+		body = { color = species.color:Lerp(mutation.color, 0.75), material = material }
+	end
+	local accent: Look = { color = species.accent }
+
+	blob(model, "Body", Vector3.new(2.1, 2.1, 2.3) * s, CFrame.new(0, 1.2 * s, 0.1 * s), body)
+	blob(model, "Belly", Vector3.new(1.5, 1.6, 1) * s, CFrame.new(0, 1.15 * s, -0.75 * s), accent)
+	blob(model, "Head", Vector3.new(2.0, 1.8, 1.8) * s, CFrame.new(0, 2.7 * s, -0.7 * s), body)
+	addFace(model, accent, s)
+	addLimbs(model, body, accent, s)
+
+	if mutation and mutation.color then
+		local sparkles = Instance.new("Sparkles")
+		sparkles.SparkleColor = mutation.color
+		sparkles.Parent = model:FindFirstChild("Body")
+	end
+	return model
+end
+
+-- Welds a finished model above a character. Weld C0 keeps the layout without anchoring.
+function Models.attach(model: Model, root: BasePart, offset: CFrame)
+	for _, child in model:GetDescendants() do
+		if child:IsA("BasePart") then
+			local weld = Instance.new("Weld")
+			weld.Part0 = root
+			weld.Part1 = child
+			weld.C0 = offset * child.CFrame
+			weld.Parent = child
+			child.Anchored = false
+			child.Massless = true
+		end
+	end
+	model.Parent = root.Parent
+end
+
+return Models

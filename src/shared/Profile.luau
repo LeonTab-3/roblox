@@ -1,0 +1,351 @@
+--!strict
+-- Every rule that touches save data, as pure functions: they return a new profile and never
+-- modify the one passed in. The server is the only caller that stores the result.
+
+local Config = require(script.Parent.Config)
+
+export type Pet = { id: number, species: string, mutation: string?, hatchAt: number? }
+
+export type Profile = {
+	version: number,
+	cash: number,
+	pending: number,
+	rebirths: number,
+	upgrades: { [string]: number },
+	pets: { Pet },
+	nextPetId: number,
+	index: { [string]: boolean },
+	receipts: { string },
+	lastSeen: number,
+}
+
+local MAX_RECEIPTS = 100
+local VERSION = 1
+
+local Profile = {}
+
+local function with(profile: Profile, changes: { [string]: any }): Profile
+	local copy: any = table.clone(profile)
+	for key, value in changes do
+		copy[key] = value
+	end
+	return copy
+end
+
+function Profile.new(now: number): Profile
+	return {
+		version = VERSION,
+		cash = 0,
+		pending = 0,
+		rebirths = 0,
+		upgrades = { speed = 0, carry = 0, luck = 0, suit = 0 },
+		pets = {},
+		nextPetId = 1,
+		index = {},
+		receipts = {},
+		lastSeen = now,
+	}
+end
+
+local function cleanNumber(value: any, fallback: number, max: number): number
+	if type(value) ~= "number" or value ~= value or value < 0 then
+		return fallback
+	end
+	return math.min(value, max)
+end
+
+local function cleanPets(raw: any): ({ Pet }, number)
+	local pets: { Pet } = {}
+	local seen: { [number]: boolean } = {}
+	local highest = 0
+	for _, pet in if type(raw) == "table" then raw else {} do
+		if type(pet) ~= "table" or type(pet.id) ~= "number" or seen[pet.id] then
+			continue
+		end
+		if not Config.SpeciesById[pet.species] then
+			continue
+		end
+		seen[pet.id] = true
+		highest = math.max(highest, pet.id)
+		table.insert(pets, {
+			id = pet.id,
+			species = pet.species,
+			mutation = if Config.MutationById[pet.mutation or ""] then pet.mutation else nil,
+			hatchAt = if type(pet.hatchAt) == "number" then pet.hatchAt else nil,
+		})
+	end
+	return pets, highest
+end
+
+-- Turns whatever came out of the DataStore into a valid profile.
+function Profile.fromSave(raw: any, now: number): Profile
+	local fresh = Profile.new(now)
+	if type(raw) ~= "table" then
+		return fresh
+	end
+	local savedUpgrades = if type(raw.upgrades) == "table" then raw.upgrades else {}
+	local upgrades = {}
+	for kind, definition in Config.Upgrades :: any do
+		upgrades[kind] = math.floor(cleanNumber(savedUpgrades[kind], 0, definition.maxLevel))
+	end
+	local pets, highestId = cleanPets(raw.pets)
+	local index = {}
+	for id in if type(raw.index) == "table" then raw.index else {} do
+		if Config.SpeciesById[id] then
+			index[id] = true
+		end
+	end
+	return {
+		version = VERSION,
+		cash = cleanNumber(raw.cash, 0, math.huge),
+		pending = cleanNumber(raw.pending, 0, math.huge),
+		rebirths = math.floor(cleanNumber(raw.rebirths, 0, 1000)),
+		upgrades = upgrades,
+		pets = pets,
+		nextPetId = math.max(highestId + 1, math.floor(cleanNumber(raw.nextPetId, 1, 2 ^ 50))),
+		index = index,
+		receipts = if type(raw.receipts) == "table" then table.clone(raw.receipts) else {},
+		lastSeen = cleanNumber(raw.lastSeen, now, now),
+	}
+end
+
+-- Derived values ---------------------------------------------------------------------------
+
+function Profile.slots(profile: Profile): number
+	return math.min(Config.MaxSlots, Config.BaseSlots + profile.rebirths)
+end
+
+function Profile.carryCapacity(profile: Profile, bonus: number): number
+	return Config.BaseCarry + profile.upgrades.carry + bonus
+end
+
+function Profile.walkSpeed(profile: Profile, eggsCarried: number, isThief: boolean): number
+	local speed = Config.BaseWalkSpeed + profile.upgrades.speed * Config.SpeedPerLevel
+	local slowed = speed * (1 - math.min(0.4, eggsCarried * Config.CarrySlowdownPerEgg))
+	return if isThief then slowed * Config.ThiefSpeedMultiplier else slowed
+end
+
+function Profile.luck(profile: Profile): number
+	return 1 + profile.upgrades.luck * Config.LuckPerLevel
+end
+
+function Profile.petIncome(pet: Pet): number
+	if pet.hatchAt then
+		return 0
+	end
+	local mutation = Config.MutationById[pet.mutation or ""]
+	return Config.SpeciesById[pet.species].income * (if mutation then mutation.multiplier else 1)
+end
+
+function Profile.sellValue(pet: Pet): number
+	local mutation = Config.MutationById[pet.mutation or ""]
+	local income = Config.SpeciesById[pet.species].income * (if mutation then mutation.multiplier else 1)
+	return income * Config.SellSeconds
+end
+
+function Profile.incomePerSecond(profile: Profile, multiplier: number): number
+	local total = 0
+	for _, pet in profile.pets do
+		total += Profile.petIncome(pet)
+	end
+	return total * (1 + profile.rebirths * Config.RebirthBonus) * multiplier
+end
+
+function Profile.findPet(profile: Profile, petId: number): Pet?
+	for _, pet in profile.pets do
+		if pet.id == petId then
+			return pet
+		end
+	end
+	return nil
+end
+
+function Profile.upgradeCost(kind: string, level: number): number?
+	local definition = (Config.Upgrades :: any)[kind]
+	if not definition or level >= definition.maxLevel then
+		return nil
+	end
+	if definition.costs then
+		return definition.costs[level + 1]
+	end
+	return math.floor(definition.baseCost * definition.growth ^ level)
+end
+
+function Profile.rebirthCost(profile: Profile): number
+	return Config.RebirthBaseCost * Config.RebirthCostGrowth ^ profile.rebirths
+end
+
+-- Transitions ------------------------------------------------------------------------------
+
+function Profile.addCash(profile: Profile, amount: number): Profile
+	return with(profile, { cash = profile.cash + amount })
+end
+
+function Profile.accrue(profile: Profile, seconds: number, multiplier: number): Profile
+	local income = Profile.incomePerSecond(profile, multiplier)
+	if income == 0 then
+		return profile
+	end
+	return with(profile, { pending = profile.pending + income * seconds })
+end
+
+function Profile.collect(profile: Profile): (Profile, number)
+	local amount = math.floor(profile.pending)
+	if amount <= 0 then
+		return profile, 0
+	end
+	return with(profile, { cash = profile.cash + amount, pending = profile.pending - amount }), amount
+end
+
+function Profile.applyOffline(profile: Profile, now: number, multiplier: number): (Profile, number)
+	local away = math.clamp(now - profile.lastSeen, 0, Config.MaxOfflineSeconds)
+	local earned = math.floor(Profile.incomePerSecond(profile, multiplier) * away * Config.OfflineRate)
+	return with(profile, { pending = profile.pending + earned, lastSeen = now }), earned
+end
+
+function Profile.buyUpgrade(profile: Profile, kind: string): (Profile, boolean)
+	local cost = Profile.upgradeCost(kind, profile.upgrades[kind] or 0)
+	if not cost or profile.cash < cost then
+		return profile, false
+	end
+	local upgrades = table.clone(profile.upgrades)
+	upgrades[kind] += 1
+	return with(profile, { cash = profile.cash - cost, upgrades = upgrades }), true
+end
+
+function Profile.removePet(profile: Profile, petId: number): Profile
+	local pets = {}
+	for _, pet in profile.pets do
+		if pet.id ~= petId then
+			table.insert(pets, pet)
+		end
+	end
+	return with(profile, { pets = pets })
+end
+
+function Profile.sellPet(profile: Profile, petId: number): (Profile, number)
+	local pet = Profile.findPet(profile, petId)
+	if not pet or pet.hatchAt then
+		return profile, 0
+	end
+	local value = Profile.sellValue(pet)
+	return Profile.addCash(Profile.removePet(profile, petId), value), value
+end
+
+local function weakestPet(profile: Profile, locked: { [number]: boolean }): Pet?
+	local weakest: Pet? = nil
+	for _, pet in profile.pets do
+		if locked[pet.id] then
+			continue
+		end
+		if not weakest or Profile.sellValue(pet) < Profile.sellValue(weakest) then
+			weakest = pet
+		end
+	end
+	return weakest
+end
+
+export type AddResult = { kind: "added" | "replaced" | "sold", cash: number, sold: Pet? }
+
+-- Adds a pet or egg. A full base keeps the better of the newcomer and the weakest resident and
+-- sells the other. `locked` holds residents that must stay, e.g. because they are being stolen.
+function Profile.addPet(profile: Profile, incoming: Pet, locked: { [number]: boolean }): (Profile, AddResult)
+	local pet: Pet = table.clone(incoming)
+	pet.id = profile.nextPetId
+	local base = with(profile, { nextPetId = profile.nextPetId + 1 })
+
+	if #profile.pets < Profile.slots(profile) then
+		local pets = table.clone(profile.pets)
+		table.insert(pets, pet)
+		return with(base, { pets = pets }), { kind = "added", cash = 0, sold = nil } :: AddResult
+	end
+
+	local weakest = weakestPet(profile, locked)
+	if not weakest or Profile.sellValue(weakest) >= Profile.sellValue(pet) then
+		local value = Profile.sellValue(pet)
+		return Profile.addCash(profile, value), { kind = "sold", cash = value, sold = pet } :: AddResult
+	end
+
+	local value = Profile.sellValue(weakest)
+	local pets = table.clone(Profile.removePet(profile, weakest.id).pets)
+	table.insert(pets, pet)
+	return with(base, { pets = pets, cash = profile.cash + value }),
+		{ kind = "replaced", cash = value, sold = weakest } :: AddResult
+end
+
+-- `roll` is a uniform random number in [0, 1).
+function Profile.rollMutation(luck: number, roll: number): string?
+	local threshold = 0
+	for _, mutation in Config.Mutations do
+		threshold += mutation.chance * luck
+		if roll < threshold then
+			return mutation.id
+		end
+	end
+	return nil
+end
+
+function Profile.hatchReady(
+	profile: Profile,
+	now: number,
+	luck: number,
+	random: () -> number
+): (Profile, { Pet })
+	local hatched: { Pet } = {}
+	local pets: { Pet } = {}
+	local index = table.clone(profile.index)
+	for _, pet in profile.pets do
+		if pet.hatchAt and pet.hatchAt <= now then
+			-- Pets keep the mutation they had, so a stolen egg cannot be re-rolled.
+			local mutation = pet.mutation or Profile.rollMutation(luck, random())
+			local born: Pet = { id = pet.id, species = pet.species, mutation = mutation }
+			index[pet.species] = true
+			table.insert(hatched, born)
+			table.insert(pets, born)
+		else
+			table.insert(pets, pet)
+		end
+	end
+	if #hatched == 0 then
+		return profile, hatched
+	end
+	return with(profile, { pets = pets, index = index }), hatched
+end
+
+function Profile.discover(profile: Profile, speciesId: string): Profile
+	if profile.index[speciesId] then
+		return profile
+	end
+	local index = table.clone(profile.index)
+	index[speciesId] = true
+	return with(profile, { index = index })
+end
+
+-- Dragons, the index and receipts survive; cash and upgrades start over.
+function Profile.rebirth(profile: Profile): (Profile, boolean)
+	if profile.cash < Profile.rebirthCost(profile) then
+		return profile, false
+	end
+	return with(profile, {
+		cash = 0,
+		pending = 0,
+		rebirths = profile.rebirths + 1,
+		upgrades = { speed = 0, carry = 0, luck = 0, suit = 0 },
+	}),
+		true
+end
+
+function Profile.hasReceipt(profile: Profile, receiptId: string): boolean
+	return table.find(profile.receipts, receiptId) ~= nil
+end
+
+function Profile.recordReceipt(profile: Profile, receiptId: string): Profile
+	local receipts = table.clone(profile.receipts)
+	table.insert(receipts, receiptId)
+	while #receipts > MAX_RECEIPTS do
+		table.remove(receipts, 1)
+	end
+	return with(profile, { receipts = receipts })
+end
+
+return Profile

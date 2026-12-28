@@ -1,0 +1,186 @@
+--!strict
+-- Nests in the canyon: spawns eggs and lets players grab them.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Format = require(ReplicatedStorage.Shared.Format)
+local Layout = require(ReplicatedStorage.Shared.Layout)
+local Models = require(ReplicatedStorage.Shared.Models)
+
+local Carry = require(script.Parent.Carry)
+local Dragon = require(script.Parent.Dragon)
+local MapBuilder = require(script.Parent.Parent.MapBuilder)
+local Net = require(script.Parent.Parent.Net)
+local PlayerData = require(script.Parent.PlayerData)
+
+local GRAB_RANGE = 18
+local MIN_NEST_DISTANCE = 13
+
+type Nest = { zone: number, base: BasePart, position: Vector3, species: string?, model: Model?, respawnAt: number }
+
+local Eggs = {}
+
+local nests: { Nest } = {}
+local random = Random.new()
+local folder: Folder
+
+local function pickSpecies(zone: number): Config.Species
+	local total = 0
+	for _, species in Config.SpeciesList do
+		if species.zone == zone then
+			total += species.weight
+		end
+	end
+	local roll = random:NextNumber(0, total)
+	local last: Config.Species? = nil
+	for _, species in Config.SpeciesList do
+		if species.zone == zone then
+			last = species
+			roll -= species.weight
+			if roll <= 0 then
+				break
+			end
+		end
+	end
+	return last :: Config.Species
+end
+
+local function addLabel(anchor: BasePart, species: Config.Species)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "EggLabel"
+	gui.Size = UDim2.fromOffset(170, 52)
+	gui.StudsOffset = Vector3.new(0, 3.4, 0)
+	gui.MaxDistance = 90
+	gui.Parent = anchor
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.TextColor3 = Config.RarityColors[species.rarity]
+	label.TextStrokeTransparency = 0.2
+	label.Text = `{species.name}\n{Format.cash(species.income)}/s`
+	label.Parent = gui
+end
+
+local function clear(nest: Nest)
+	if nest.model then
+		nest.model:Destroy()
+	end
+	nest.model = nil
+	nest.species = nil
+	nest.respawnAt = os.clock() + random:NextNumber(Config.NestRespawnMin, Config.NestRespawnMax)
+end
+
+function Eggs.grab(player: Player, nest: Nest)
+	local session = PlayerData.get(player)
+	local root = Carry.root(player)
+	local speciesId = nest.species
+	if not session or not root or not speciesId then
+		return
+	end
+	if (root.Position - nest.position).Magnitude > GRAB_RANGE then
+		return
+	end
+	if Carry.theft(player) then
+		Net.notify(player, "Your hands are full with a stolen dragon!", "bad")
+		return
+	end
+	if Carry.eggCount(player) >= PlayerData.carryCapacity(session) then
+		Net.notify(player, "Backpack full! Bring your eggs home first.", "bad")
+		return
+	end
+	clear(nest)
+	Carry.addEgg(player, { species = speciesId, pickedAt = os.clock(), pickedZ = nest.position.Z })
+	Dragon.noise(Config.Zones[nest.zone].noise)
+	session.dirty = true
+end
+
+local function spawn(nest: Nest)
+	local species = pickSpecies(nest.zone)
+	local model = Models.egg(species)
+	model:PivotTo(CFrame.new(nest.position))
+	local shell = model:FindFirstChild("Shell") :: BasePart
+	addLabel(shell, species)
+
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Grab"
+	prompt.ObjectText = species.name
+	prompt.HoldDuration = 0.4 + nest.zone * 0.2
+	prompt.MaxActivationDistance = 11
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = shell
+	prompt.Triggered:Connect(function(player)
+		Eggs.grab(player, nest)
+	end)
+
+	nest.species = species.id
+	nest.model = model
+	model.Parent = folder
+end
+
+local function isFree(x: number, z: number): boolean
+	for _, nest in nests do
+		if (Vector3.new(x, nest.position.Y, z) - nest.position).Magnitude < MIN_NEST_DISTANCE then
+			return false
+		end
+	end
+	return true
+end
+
+local function placeNest(zone: number)
+	local zoneStart = -(zone - 1) * Layout.ZoneLength
+	local x, z = 0, 0
+	for _ = 1, 40 do
+		x = random:NextNumber(-Layout.HalfWidth + 7, Layout.HalfWidth - 7)
+		z = zoneStart - random:NextNumber(10, Layout.ZoneLength - 6)
+		if isFree(x, z) then
+			break
+		end
+	end
+	local base = MapBuilder.part(folder, {
+		name = "Nest",
+		size = Vector3.new(6, 1.2, 6),
+		cframe = CFrame.new(x, 0.4, z),
+		color = Color3.fromRGB(116, 82, 48),
+		material = Enum.Material.WoodPlanks,
+		round = true,
+		collide = false,
+	})
+	table.insert(nests, {
+		zone = zone,
+		base = base,
+		position = Vector3.new(x, 0.8, z),
+		species = nil,
+		model = nil,
+		respawnAt = 0,
+	})
+end
+
+function Eggs.step()
+	local now = os.clock()
+	for _, nest in nests do
+		if not nest.species and now >= nest.respawnAt then
+			spawn(nest)
+		end
+	end
+end
+
+function Eggs.start(map: Instance)
+	folder = Instance.new("Folder")
+	folder.Name = "Nests"
+	folder.Parent = map
+	for zone = 1, #Config.Zones do
+		for _ = 1, Config.NestsPerZone do
+			placeNest(zone)
+		end
+	end
+	Eggs.step()
+end
+
+function Eggs.nests(): { Nest }
+	return nests
+end
+
+return Eggs

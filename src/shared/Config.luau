@@ -1,0 +1,158 @@
+--!strict
+-- All balancing lives here. Change numbers, not code.
+
+export type UpgradeKind = "speed" | "carry" | "luck" | "suit"
+
+export type Species = {
+	id: string,
+	name: string,
+	zone: number,
+	rarity: string,
+	income: number,
+	weight: number,
+	color: Color3,
+	accent: Color3,
+}
+
+export type Mutation = { id: string, name: string, multiplier: number, chance: number, color: Color3? }
+
+local Config = {}
+
+Config.Zones = {
+	{ name = "Ember Burrow", color = Color3.fromRGB(96, 74, 66), noise = 4, hatchSeconds = 5 },
+	{ name = "Moss Hollow", color = Color3.fromRGB(62, 88, 62), noise = 5, hatchSeconds = 10 },
+	{ name = "Crystal Rift", color = Color3.fromRGB(66, 80, 122), noise = 6, hatchSeconds = 20 },
+	{ name = "Bone Yard", color = Color3.fromRGB(124, 116, 100), noise = 8, hatchSeconds = 35 },
+	{ name = "Magma Maw", color = Color3.fromRGB(112, 44, 30), noise = 10, hatchSeconds = 50 },
+	{ name = "Dragon's Hoard", color = Color3.fromRGB(134, 100, 34), noise = 13, hatchSeconds = 75 },
+}
+
+Config.RarityColors = {
+	Common = Color3.fromRGB(205, 205, 205),
+	Uncommon = Color3.fromRGB(110, 220, 110),
+	Rare = Color3.fromRGB(90, 160, 255),
+	Epic = Color3.fromRGB(190, 110, 255),
+	Legendary = Color3.fromRGB(255, 190, 50),
+	Mythic = Color3.fromRGB(255, 80, 110),
+	Secret = Color3.fromRGB(255, 255, 255),
+}
+
+local function species(
+	id: string,
+	name: string,
+	zone: number,
+	rarity: string,
+	income: number,
+	weight: number,
+	color: Color3,
+	accent: Color3
+): Species
+	return {
+		id = id,
+		name = name,
+		zone = zone,
+		rarity = rarity,
+		income = income,
+		weight = weight,
+		color = color,
+		accent = accent,
+	}
+end
+
+local rgb = Color3.fromRGB
+
+-- `id` is written to save data: never rename one that has shipped.
+Config.SpeciesList = {
+	species("cinderpup", "Cinderpup", 1, "Common", 1, 70, rgb(214, 96, 64), rgb(255, 196, 120)),
+	species("pebblefang", "Pebblefang", 1, "Common", 2, 25, rgb(140, 134, 128), rgb(214, 206, 190)),
+	species("toastwing", "Toastwing", 1, "Uncommon", 5, 5, rgb(222, 158, 74), rgb(120, 72, 40)),
+	species("mossling", "Mossling", 2, "Uncommon", 12, 70, rgb(92, 158, 82), rgb(196, 226, 122)),
+	species("sprigtail", "Sprigtail", 2, "Uncommon", 25, 25, rgb(58, 128, 98), rgb(255, 166, 196)),
+	species("bogbeast", "Bogbeast", 2, "Rare", 55, 5, rgb(74, 92, 52), rgb(178, 255, 90)),
+	species("glintscale", "Glintscale", 3, "Rare", 110, 70, rgb(92, 152, 232), rgb(206, 238, 255)),
+	species("prismo", "Prismo", 3, "Rare", 220, 25, rgb(162, 116, 236), rgb(255, 206, 255)),
+	species("shardlord", "Shardlord", 3, "Epic", 500, 5, rgb(64, 226, 226), rgb(255, 255, 255)),
+	species("rattlewing", "Rattlewing", 4, "Epic", 1000, 70, rgb(230, 224, 206), rgb(74, 66, 60)),
+	species("gravelord", "Gravelord", 4, "Epic", 2000, 25, rgb(78, 74, 96), rgb(148, 255, 176)),
+	species("skullvern", "Skullvern", 4, "Legendary", 4600, 5, rgb(36, 34, 42), rgb(255, 78, 78)),
+	species("magmaw", "Magmaw", 5, "Legendary", 9500, 70, rgb(86, 26, 20), rgb(255, 128, 26)),
+	species("solarion", "Solarion", 5, "Legendary", 19000, 25, rgb(255, 176, 34), rgb(255, 244, 186)),
+	species("hellhatch", "Hellhatch", 5, "Mythic", 44000, 5, rgb(176, 14, 34), rgb(26, 12, 16)),
+	species("goldgorger", "Goldgorger", 6, "Mythic", 90000, 70, rgb(255, 208, 58), rgb(172, 28, 58)),
+	species("voidwyrm", "Voidwyrm", 6, "Mythic", 185000, 25, rgb(44, 18, 74), rgb(214, 90, 255)),
+	species("tinytyrant", "Tiny Tyrant", 6, "Secret", 500000, 5, rgb(20, 20, 26), rgb(255, 255, 255)),
+} :: { Species }
+
+local speciesById: { [string]: Species } = {}
+for _, entry in Config.SpeciesList do
+	speciesById[entry.id] = entry
+end
+Config.SpeciesById = speciesById
+
+-- Rolled when an egg hatches, rarest first. Chances are before luck.
+Config.Mutations = {
+	{ id = "rainbow", name = "Rainbow", multiplier = 20, chance = 0.001, color = rgb(255, 120, 230) },
+	{ id = "inferno", name = "Inferno", multiplier = 8, chance = 0.007, color = rgb(255, 72, 20) },
+	{ id = "crystal", name = "Crystal", multiplier = 4, chance = 0.025, color = rgb(130, 232, 255) },
+	{ id = "golden", name = "Golden", multiplier = 2, chance = 0.08, color = rgb(255, 206, 50) },
+} :: { Mutation }
+
+local mutationById: { [string]: Mutation } = {}
+for _, entry in Config.Mutations do
+	mutationById[entry.id] = entry
+end
+Config.MutationById = mutationById
+
+Config.Upgrades = {
+	speed = { name = "Swift Boots", icon = "👟", maxLevel = 30, baseCost = 25, growth = 1.7 },
+	carry = { name = "Egg Backpack", icon = "🎒", maxLevel = 4, baseCost = 400, growth = 40 },
+	luck = { name = "Lucky Charm", icon = "🍀", maxLevel = 15, baseCost = 250, growth = 2.6 },
+	-- One level per deeper zone; tuned by hand instead of by a curve.
+	suit = { name = "Heat Suit", icon = "🧥", maxLevel = 5, costs = { 600, 60000, 1500000, 25000000, 500000000 } },
+}
+Config.UpgradeOrder = { "suit", "speed", "carry", "luck" }
+
+Config.BaseWalkSpeed = 18
+Config.SpeedPerLevel = 1.5
+Config.CarrySlowdownPerEgg = 0.05
+Config.ThiefSpeedMultiplier = 0.75
+Config.BaseCarry = 1
+Config.LuckPerLevel = 0.15
+Config.HeatDamagePerMissingLevel = 12
+
+Config.BaseSlots = 8
+Config.MaxSlots = 16
+Config.SellSeconds = 30
+Config.MaxOfflineSeconds = 4 * 60 * 60
+Config.OfflineRate = 0.25
+
+Config.RebirthBaseCost = 250000000
+Config.RebirthCostGrowth = 12
+Config.RebirthBonus = 0.5
+
+Config.Dragon = {
+	secondsToWake = 45, -- with nobody making noise
+	stirSeconds = 4,
+	fireSpeed = 95,
+	fireThickness = 14,
+	restSeconds = 4,
+}
+
+Config.NestsPerZone = 8
+Config.NestRespawnMin = 6
+Config.NestRespawnMax = 14
+
+Config.ShieldSeconds = 60
+Config.ShieldCooldown = 45
+Config.StealHoldSeconds = 2.5
+Config.StealProtectedBelow = 3 -- bases with fewer dragons cannot be robbed
+Config.BonkRange = 11
+Config.BonkCooldown = 0.8
+
+Config.BloodMoonEvery = 600
+Config.BloodMoonDuration = 90
+Config.BloodMoonLuck = 5
+
+Config.AutosaveSeconds = 90
+
+return Config

@@ -1,0 +1,227 @@
+-- Unit tests for the pure rules in src/shared.
+local Harness = require("./harness")
+local process = require("@lune/process")
+
+local test, equal = Harness.test, Harness.equal
+local shared = Harness.open(process.args[1]).ReplicatedStorage.Shared
+local context = Harness.newContext()
+local Config = context.require(shared.Config)
+local DragonCycle = context.require(shared.DragonCycle)
+local Format = context.require(shared.Format)
+local Layout = context.require(shared.Layout)
+local Profile = context.require(shared.Profile)
+
+local function rich(cash)
+	return Profile.addCash(Profile.new(0), cash)
+end
+
+local function withPets(profile, ...)
+	for _, species in { ... } do
+		profile = Profile.addPet(profile, { id = 0, species = species }, {})
+	end
+	return profile
+end
+
+test("numbers are shortened and never rounded up", function()
+	equal(Format.number(0), "0")
+	equal(Format.number(999.9), "999")
+	equal(Format.number(1000), "1.00K")
+	equal(Format.number(1999), "1.99K")
+	equal(Format.number(12345), "12.3K")
+	equal(Format.number(999999), "999K")
+	equal(Format.number(2500000), "2.50M")
+	equal(Format.duration(61), "1:01")
+end)
+
+test("every zone has eggs and every rarity has a color", function()
+	local zones = {}
+	for _, species in Config.SpeciesList do
+		zones[species.zone] = true
+		assert(Config.RarityColors[species.rarity], species.id)
+	end
+	equal(#zones, #Config.Zones)
+	equal(#Config.Upgrades.suit.costs, Config.Upgrades.suit.maxLevel)
+	equal(Config.Upgrades.suit.maxLevel, #Config.Zones - 1)
+end)
+
+test("zones, shelters and plots are where they should be", function()
+	equal(Layout.zoneAt(5), nil)
+	equal(Layout.zoneAt(-1), 1)
+	equal(Layout.zoneAt(-121), 2)
+	equal(Layout.zoneAt(Layout.CaveEndZ), 6)
+	equal(Layout.isSheltered(45, -30), true)
+	equal(Layout.isSheltered(39, -30), false)
+	equal(Layout.isSheltered(45, 60), false)
+	for index = 1, 12 do
+		local center = Layout.plotCenter(index)
+		equal(Layout.isInPlot(index, center.x, center.z), true)
+		equal(Layout.isInPlot(index % 12 + 1, center.x, center.z), false)
+		local pad = Layout.plotToWorld(index, Layout.CollectPad)
+		equal(Layout.isInPlot(index, pad.x, pad.z), true)
+		assert(math.abs(pad.x) < math.abs(center.x), "pads face the lane")
+	end
+	for slot = 1, Config.MaxSlots do
+		local world = Layout.plotToWorld(1, Layout.slotOffset(slot))
+		equal(Layout.isInPlot(1, world.x, world.z), true)
+	end
+end)
+
+test("the fire wall passes everyone exactly while it sweeps", function()
+	for _, z in { -5, -300, -719 } do
+		local hits, from = 0, Layout.fireFrontZ(0)
+		for frame = 1, 300 do
+			local to = Layout.fireFrontZ(frame / 30)
+			if Layout.isBurned(0, z, from, to) then
+				hits += 1
+			end
+			from = to
+		end
+		assert(hits > 0, `nobody burned at {z}`)
+		equal(Layout.isBurned(45, z, -720, 0), false)
+	end
+	equal(Layout.isBurned(0, 10, -720, 0), false)
+	equal(Layout.isBurned(0, -100, -50, -45), false, "already passed")
+	equal(Layout.isBurned(0, -10, -50, -45), false, "not there yet")
+end)
+
+test("a starter can always reach shelter from the first three zones", function()
+	local alcoves = Layout.alcoves()
+	for z = -1, -360, -5 do
+		local best = math.huge
+		for _, alcove in alcoves do
+			local dz = math.max(0, math.abs(alcove.z - z) - Layout.AlcoveWidth / 2)
+			best = math.min(best, math.sqrt(dz ^ 2 + (Layout.HalfWidth + 2) ^ 2))
+		end
+		local time = Config.Dragon.stirSeconds + (z - Layout.CaveEndZ) / Config.Dragon.fireSpeed
+		assert(best / Config.BaseWalkSpeed < time, `unfair at z = {z}`)
+	end
+end)
+
+test("the dragon cycles and noise wakes it early", function()
+	local state = DragonCycle.new()
+	state = DragonCycle.addNoise(state, 60, 1)
+	equal(state.meter, 60)
+	equal(DragonCycle.addNoise(DragonCycle.new(), 60, 8).meter, 15)
+	local order = {}
+	for _ = 1, 30 * 40 do
+		local before = state.phase
+		state = DragonCycle.step(state, 1 / 30)
+		if state.phase ~= before then
+			table.insert(order, state.phase)
+		end
+	end
+	equal(table.concat(order, ","), "Stir,Fire,Rest,Sleep")
+	equal(DragonCycle.addNoise({ phase = "Fire", elapsed = 0, meter = 100 }, 5, 1).phase, "Fire")
+end)
+
+test("profiles are never changed in place", function()
+	local before = withPets(rich(1e9), "cinderpup")
+	local copy = { cash = before.cash, pets = #before.pets, speed = before.upgrades.speed }
+	Profile.buyUpgrade(before, "speed")
+	Profile.sellPet(before, 1)
+	Profile.rebirth(before)
+	Profile.collect(Profile.accrue(before, 100, 1))
+	equal(before.cash, copy.cash)
+	equal(#before.pets, copy.pets)
+	equal(before.upgrades.speed, copy.speed)
+end)
+
+test("upgrades cost money and stop at the maximum", function()
+	local profile, bought = Profile.buyUpgrade(rich(24), "speed")
+	equal(bought, false)
+	profile, bought = Profile.buyUpgrade(rich(30), "speed")
+	equal(bought, true)
+	equal(profile.cash, 5)
+	profile, bought = Profile.buyUpgrade(rich(1e15), "nonsense")
+	equal(bought, false)
+	profile = rich(1e15)
+	for _ = 1, 10 do
+		profile = Profile.buyUpgrade(profile, "suit")
+	end
+	equal(profile.upgrades.suit, Config.Upgrades.suit.maxLevel)
+end)
+
+test("a full base keeps the better dragon and respects locked ones", function()
+	local profile = Profile.new(0)
+	for _ = 1, Config.BaseSlots do
+		profile = withPets(profile, "pebblefang")
+	end
+	local worse, result = Profile.addPet(profile, { id = 0, species = "cinderpup" }, {})
+	equal(result.kind, "sold")
+	equal(worse.cash, 30)
+	equal(#worse.pets, Config.BaseSlots)
+	local better
+	better, result = Profile.addPet(profile, { id = 0, species = "magmaw" }, { [1] = true })
+	equal(result.kind, "replaced")
+	equal(result.sold.id, 2, "id 1 is locked")
+	equal(#better.pets, Config.BaseSlots)
+end)
+
+test("eggs earn nothing until they hatch and stolen mutations stay", function()
+	local profile = Profile.addPet(Profile.new(0), { id = 0, species = "toastwing", hatchAt = 10 }, {})
+	equal(Profile.incomePerSecond(profile, 1), 0)
+	equal(select(2, Profile.sellPet(profile, 1)), 0)
+	local early = Profile.hatchReady(profile, 9, 1, function()
+		return 0
+	end)
+	equal(early, profile)
+	local born, list = Profile.hatchReady(profile, 10, 1, function()
+		return 0.0005
+	end)
+	equal(#list, 1)
+	equal(born.pets[1].mutation, "rainbow")
+	equal(Profile.incomePerSecond(born, 1), 100)
+	equal(born.index.toastwing, true)
+end)
+
+test("mutation odds follow luck", function()
+	equal(Profile.rollMutation(1, 0.999), nil)
+	equal(Profile.rollMutation(1, 0.05), "golden")
+	equal(Profile.rollMutation(1, 0.2), nil)
+	equal(Profile.rollMutation(5, 0.2), "golden")
+end)
+
+test("rebirth keeps dragons, resets the rest and adds a slot", function()
+	equal(select(2, Profile.rebirth(rich(5))), false)
+	local profile, done = Profile.rebirth(withPets(rich(Config.RebirthBaseCost), "mossling"))
+	equal(done, true)
+	equal(profile.cash, 0)
+	equal(#profile.pets, 1)
+	equal(Profile.slots(profile), Config.BaseSlots + 1)
+	equal(Profile.incomePerSecond(profile, 1), 18)
+end)
+
+test("offline earnings are capped and never negative", function()
+	local profile = withPets(Profile.new(1000), "cinderpup")
+	equal(select(2, Profile.applyOffline(profile, 1100, 1)), 25)
+	equal(select(2, Profile.applyOffline(profile, 0, 1)), 0)
+	local cap = Config.MaxOfflineSeconds * Config.OfflineRate
+	equal(select(2, Profile.applyOffline(profile, 1e9, 1)), cap)
+end)
+
+test("broken save data is repaired instead of crashing", function()
+	equal(Profile.fromSave(nil, 5).cash, 0)
+	equal(Profile.fromSave("junk", 5).cash, 0)
+	local profile = Profile.fromSave({
+		cash = 0 / 0,
+		rebirths = -4,
+		upgrades = { speed = 9999, luck = "x" },
+		pets = {
+			{ id = 7, species = "cinderpup", mutation = "deleted" },
+			{ id = 7, species = "cinderpup" },
+			{ id = 8, species = "removed_species" },
+			"garbage",
+		},
+		index = { cinderpup = true, removed_species = true },
+	}, 5)
+	equal(profile.cash, 0)
+	equal(profile.rebirths, 0)
+	equal(profile.upgrades.speed, Config.Upgrades.speed.maxLevel)
+	equal(profile.upgrades.luck, 0)
+	equal(#profile.pets, 1)
+	equal(profile.pets[1].mutation, nil)
+	equal(profile.nextPetId, 8)
+	equal(profile.index.removed_species, nil)
+end)
+
+process.exit(if Harness.finish() then 0 else 1)
