@@ -15,6 +15,8 @@ Harness.errors = {}
 Harness.warnings = {}
 Harness.stores = {}
 Harness.isStudio = false
+Harness.ownedPasses = {}
+Harness.storeDelay = 0
 
 local now = 0
 local EPOCH = 1_800_000_000
@@ -173,8 +175,8 @@ end)
 roblox.implementMethod("HttpService", "GenerateGUID", function()
 	return "guid"
 end)
-roblox.implementMethod("MarketplaceService", "UserOwnsGamePassAsync", function()
-	return false
+roblox.implementMethod("MarketplaceService", "UserOwnsGamePassAsync", function(_, _, passId)
+	return Harness.ownedPasses[passId] == true
 end)
 roblox.implementMethod("MarketplaceService", "PromptGamePassPurchase", function() end)
 roblox.implementMethod("MarketplaceService", "PromptProductPurchase", function() end)
@@ -214,6 +216,9 @@ roblox.implementMethod("DataStoreService", "GetDataStore", function(_, name)
 		UpdateAsync = function(_, key, transform)
 			if Harness.storeFails then
 				error("simulated DataStore outage")
+			end
+			if Harness.storeDelay > 0 then
+				task.wait(Harness.storeDelay)
 			end
 			-- JSON round trip, like the real service: catches values that cannot be saved.
 			local old = if data[key] then serde.decode("json", data[key]) else nil

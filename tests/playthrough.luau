@@ -12,7 +12,8 @@ client.require(shared.Monetization).Products.cashSmall.id = 77
 local Config = server.require(shared.Config)
 local Layout = server.require(shared.Layout)
 local Monetization = server.require(shared.Monetization)
-Monetization.Products.cashSmall.id = 77 -- pretend one product was set up
+Monetization.Products.cashSmall.id = 77 -- pretend one product and one pass were set up
+Monetization.Passes.doubleCash.id = 88
 
 local alice = Harness.newPlayer(1, "Alice")
 local bob = Harness.newPlayer(2, "Bob")
@@ -159,15 +160,14 @@ test("grabbing an egg fills the backpack and makes noise", function()
 	equal(alice:GetAttribute("EggsCarried"), 1, "over capacity")
 end)
 
-test("teleporting home with an egg does not count", function()
-	grab(alice, 6)
-	equal(alice:GetAttribute("EggsCarried"), 1)
+test("teleporting home with an egg is no faster than walking", function()
 	server.require(serverScript.Services.Carry).takeEggs(alice)
 	grab(alice, 6)
 	goHome(alice)
 	advance(0.5)
-	equal(alice:GetAttribute("EggsCarried"), 0)
+	equal(alice:GetAttribute("EggsCarried"), 1)
 	equal(#profileOf(alice).pets, 0)
+	server.require(serverScript.Services.Carry).takeEggs(alice)
 end)
 
 test("a delivered egg hatches, earns and pays out on the pad", function()
@@ -279,6 +279,7 @@ end)
 
 test("bringing it home moves the dragon exactly once", function()
 	local before = #profileOf(alice).pets
+	advance(4)
 	goHome(alice)
 	advance(1)
 	equal(#profileOf(alice).pets, before + 1)
@@ -286,8 +287,22 @@ test("bringing it home moves the dragon exactly once", function()
 	equal(alice:GetAttribute("IsThief"), false)
 end)
 
+test("a thief who teleports has to wait, one who hides loses the dragon", function()
+	give(bob, "glintscale")
+	goHome(bob, { x = 0, z = -13 })
+	stealFirst(alice, bob)
+	Harness.moveTo(alice, 0, 600)
+	advance(0.3)
+	equal(alice:GetAttribute("IsThief"), true)
+	advance(Config.TheftSeconds + 1)
+	equal(alice:GetAttribute("IsThief"), false)
+	equal(#profileOf(bob).pets, 3)
+	local theft = { from = { x = 0, z = 0 }, to = { x = 200, z = 0 } }
+	equal(Layout.isReachable(theft.from, theft.to, 0.2, 18), false)
+	equal(Layout.isReachable(theft.from, theft.to, 200 / 18, 18), true)
+end)
+
 test("a shield blocks thieves", function()
-	give(bob, "mossling")
 	goHome(bob, Layout.ShieldPad)
 	advance(0.5)
 	stealFirst(alice, bob)
@@ -363,6 +378,16 @@ test("a purchase pays out once, even when saving fails at first", function()
 	equal(process(receipt), Harness.roblox.Enum.ProductPurchaseDecision.NotProcessedYet)
 end)
 
+test("a faked pass purchase is ignored, a real one counts", function()
+	local finished = Harness.signal(game:GetService("MarketplaceService"), "PromptGamePassPurchaseFinished")
+	finished:Fire(alice, 88, true)
+	advance(60)
+	equal(PlayerData.get(alice).passes.doubleCash, nil)
+	Harness.ownedPasses[88] = true
+	finished:Fire(alice, 88, true)
+	equal(PlayerData.get(alice).passes.doubleCash, true)
+end)
+
 test("a save that is open on another server is not touched", function()
 	local other = { profile = { cash = 5 }, lock = { server = "server-B", time = 2e9 } }
 	Harness.stores.Profiles_v1.player_3 = serde.encode("json", other)
@@ -380,8 +405,22 @@ test("the blood moon starts by itself", function()
 end)
 
 test("shutting down saves everyone and frees the locks", function()
-	Harness.spawn(Harness.close)
+	-- Dave's save is already running when the shutdown begins.
+	local dave = Harness.newPlayer(4, "Dave")
+	Harness.join(dave)
 	advance(1)
+	Harness.storeDelay = 2
+	Harness.leave(dave)
+	local closed = false
+	Harness.spawn(function()
+		Harness.close()
+		closed = true
+	end)
+	advance(1)
+	equal(closed, false, "closed while saves were running")
+	advance(3)
+	equal(closed, true)
+	equal(serde.decode("json", Harness.stores.Profiles_v1.player_4).lock, nil)
 	equal(serde.decode("json", Harness.stores.Profiles_v1.player_1).lock, nil)
 end)
 

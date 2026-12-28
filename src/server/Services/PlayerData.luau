@@ -3,7 +3,6 @@
 
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -30,6 +29,7 @@ export type Session = {
 local PlayerData = {}
 
 local sessions: { [Player]: Session } = {}
+local openWrites = 0 -- saves in progress; a closing server waits for them
 -- Unique per server; JobId is empty in Studio.
 local serverId = if game.JobId ~= "" then game.JobId else HttpService:GenerateGUID(false)
 
@@ -77,10 +77,7 @@ local function claim(player: Player): (string, any)
 	return status, saved
 end
 
-local function write(session: Session, release: boolean): boolean
-	if not session.persistent then
-		return true
-	end
+local function writeWithRetries(session: Session, release: boolean): boolean
 	for attempt = 1, SAVE_ATTEMPTS do
 		local wrote = false
 		local ok, message = pcall(function()
@@ -110,6 +107,16 @@ local function write(session: Session, release: boolean): boolean
 		task.wait(attempt)
 	end
 	return false
+end
+
+local function write(session: Session, release: boolean): boolean
+	if not session.persistent then
+		return true
+	end
+	openWrites += 1
+	local wrote = writeWithRetries(session, release)
+	openWrites -= 1
+	return wrote
 end
 
 local function loadRecord(player: Player): (string, any)
@@ -217,16 +224,12 @@ end
 -- Saves everyone in parallel when the server shuts down.
 function PlayerData.bindToClose()
 	game:BindToClose(function()
-		local open = 0
-		for _, player in Players:GetPlayers() do
-			open += 1
-			task.spawn(function()
-				PlayerData.release(player)
-				open -= 1
-			end)
+		for player in table.clone(sessions) do
+			task.spawn(PlayerData.release, player)
 		end
+		-- Also covers players whose save started before the shutdown did.
 		local deadline = os.clock() + 25
-		while open > 0 and os.clock() < deadline do
+		while openWrites > 0 and os.clock() < deadline do
 			task.wait(0.1)
 		end
 	end)

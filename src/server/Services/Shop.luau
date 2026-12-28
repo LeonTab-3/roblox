@@ -12,6 +12,10 @@ local Profile = require(ReplicatedStorage.Shared.Profile)
 local Net = require(script.Parent.Parent.Net)
 local PlayerData = require(script.Parent.PlayerData)
 
+local OWNERSHIP_ATTEMPTS = 3
+local PURCHASE_ATTEMPTS = 10
+local RETRY_SECONDS = 5
+
 local Shop = {}
 
 local function grantPass(session: PlayerData.Session, key: string)
@@ -19,18 +23,29 @@ local function grantPass(session: PlayerData.Session, key: string)
 	session.dirty = true
 end
 
+-- Yields. `attempts` counts failed requests, and also "no" answers when `waitForYes` is set,
+-- because Roblox can take a moment to report a fresh purchase.
+local function ownsPass(player: Player, passId: number, attempts: number, waitForYes: boolean): boolean
+	for attempt = 1, attempts do
+		local ok, result = pcall(function()
+			return MarketplaceService:UserOwnsGamePassAsync(player.UserId, passId)
+		end)
+		if ok and (result or not waitForYes) then
+			return result
+		elseif not ok then
+			warn(`[Shop] Pass check {passId} failed (try {attempt}): {result}`)
+		end
+		if attempt < attempts then
+			task.wait(RETRY_SECONDS)
+		end
+	end
+	return false
+end
+
 -- Yields.
 function Shop.loadPasses(session: PlayerData.Session)
 	for key, pass in Monetization.Passes :: any do
-		if pass.id == 0 then
-			continue
-		end
-		local ok, owned = pcall(function()
-			return MarketplaceService:UserOwnsGamePassAsync(session.player.UserId, pass.id)
-		end)
-		if not ok then
-			warn(`[Shop] Pass check for {key} failed: {owned}`)
-		elseif owned then
+		if pass.id ~= 0 and ownsPass(session.player, pass.id, OWNERSHIP_ATTEMPTS, false) then
 			grantPass(session, key)
 		end
 	end
@@ -75,9 +90,15 @@ function Shop.start()
 			return
 		end
 		for key, pass in Monetization.Passes :: any do
-			if pass.id == passId and pass.id ~= 0 then
+			if pass.id ~= passId or pass.id == 0 or session.passes[key] then
+				continue
+			end
+			-- Exploiters can fake this event, so only the ownership check counts.
+			if ownsPass(player, passId, PURCHASE_ATTEMPTS, true) then
 				grantPass(session, key)
 				Net.notify(player, `{pass.name} unlocked!`, "epic", "victory")
+			else
+				Net.notify(player, "If you just bought a pass, rejoin to activate it.", "info")
 			end
 		end
 	end)

@@ -92,7 +92,11 @@ function Eggs.grab(player: Player, nest: Nest)
 		return
 	end
 	clear(nest)
-	Carry.addEgg(player, { species = speciesId, pickedAt = os.clock(), pickedZ = nest.position.Z })
+	Carry.addEgg(player, {
+		species = speciesId,
+		startedAt = os.clock(),
+		from = { x = nest.position.X, z = nest.position.Z },
+	})
 	Dragon.noise(Config.Zones[nest.zone].noise)
 	session.dirty = true
 end

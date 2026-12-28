@@ -4,14 +4,16 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Layout = require(ReplicatedStorage.Shared.Layout)
 local Models = require(ReplicatedStorage.Shared.Models)
 local Profile = require(ReplicatedStorage.Shared.Profile)
 
 local Net = require(script.Parent.Parent.Net)
 local PlayerData = require(script.Parent.PlayerData)
 
-export type Egg = { species: string, pickedAt: number, pickedZ: number }
-export type Theft = { victim: Player, petId: number }
+-- `startedAt` and `from` let the server check that the way home was really walked.
+export type Egg = { species: string, startedAt: number, from: Layout.Point }
+export type Theft = { victim: Player, petId: number, startedAt: number, from: Layout.Point }
 type Load = { eggs: { Egg }, theft: Theft?, visuals: { Model } }
 
 local Carry = {}
@@ -75,6 +77,10 @@ function Carry.theft(player: Player): Theft?
 	return loadOf(player).theft
 end
 
+function Carry.eggs(player: Player): { Egg }
+	return loadOf(player).eggs
+end
+
 function Carry.addEgg(player: Player, egg: Egg)
 	local load = loadOf(player)
 	table.insert(load.eggs, egg)
@@ -91,8 +97,8 @@ function Carry.takeEggs(player: Player): { Egg }
 	return eggs
 end
 
-function Carry.startTheft(thief: Player, victim: Player, pet: Profile.Pet)
-	loadOf(thief).theft = { victim = victim, petId = pet.id }
+function Carry.startTheft(thief: Player, victim: Player, pet: Profile.Pet, from: Layout.Point)
+	loadOf(thief).theft = { victim = victim, petId = pet.id, startedAt = os.clock(), from = from }
 	show(thief, Models.dragonling(Config.SpeciesById[pet.species], pet.mutation), 2.8)
 	Carry.refresh(thief)
 end

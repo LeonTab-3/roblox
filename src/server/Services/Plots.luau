@@ -16,8 +16,6 @@ local PlayerData = require(script.Parent.PlayerData)
 local PlotBuilder = require(script.Parent.PlotBuilder)
 
 local STEAL_RANGE = 14
--- Generous on purpose: only teleports should ever trip this, never lag.
-local MAX_PLAUSIBLE_SPEED = 160
 local ANNOUNCED_RARITIES = { Mythic = true, Secret = true }
 local ANNOUNCED_MUTATIONS = { inferno = true, rainbow = true }
 
@@ -187,7 +185,8 @@ function Plots.steal(thief: Player, victim: Player, petId: number)
 	if thief == victim or not PlayerData.get(thief) or not plot or not root or not shown then
 		return
 	end
-	if (root.Position - plot.view.pedestals[shown.slot].Position).Magnitude > STEAL_RANGE then
+	local pedestal = plot.view.pedestals[shown.slot].Position
+	if (root.Position - pedestal).Magnitude > STEAL_RANGE then
 		return
 	end
 	local reason = whyNotStealable(thief, victim, petId)
@@ -197,7 +196,7 @@ function Plots.steal(thief: Player, victim: Player, petId: number)
 	end
 	local session = PlayerData.get(victim) :: PlayerData.Session
 	local pet = Profile.findPet(session.profile, petId) :: Profile.Pet
-	Carry.startTheft(thief, victim, pet)
+	Carry.startTheft(thief, victim, pet, { x = pedestal.X, z = pedestal.Z })
 	Plots.render(victim)
 	Net.notify(thief, `Run home with {petName(pet)}!`, "info")
 	Net.notify(victim, `🚨 {thief.DisplayName} is stealing your {petName(pet)}! Bonk them!`, "bad", "alarm")
@@ -218,19 +217,17 @@ local function finishTheft(thief: Player, session: PlayerData.Session)
 	Net.notify(theft.victim, `{thief.DisplayName} got away with your {petName(pet)}!`, "bad", "alarm")
 	local ending = if result.kind == "sold" then ` Base full, sold for {Format.cash(result.cash)}.` else ""
 	Net.notify(thief, `{petName(pet)} is yours now!{ending}`, "good", "victory")
-	-- Both sides are written at once so a crash is unlikely to duplicate the dragon.
-	task.spawn(PlayerData.save, victimSession)
-	task.spawn(PlayerData.save, session)
+	-- The loss is stored first, so a crash in between cannot duplicate the dragon.
+	task.spawn(function()
+		if PlayerData.save(victimSession) then
+			PlayerData.save(session)
+		end
+	end)
 end
 
 local function deliverEggs(player: Player, session: PlayerData.Session)
 	for _, egg in Carry.takeEggs(player) do
 		local species = Config.SpeciesById[egg.species]
-		local travelTime = os.clock() - egg.pickedAt
-		if -egg.pickedZ / math.max(travelTime, 0.01) > MAX_PLAUSIBLE_SPEED then
-			Net.notify(player, "That egg got lost on the way. Too fast!", "bad")
-			continue
-		end
 		local pet: Profile.Pet = {
 			id = 0,
 			species = egg.species,
@@ -263,6 +260,22 @@ local function raiseShield(player: Player, plot: Plot)
 	Net.notify(player, `Shield up for {Config.ShieldSeconds}s!`, "good", "deliver")
 end
 
+-- A teleporter has to stand in their base until the walk would have been over, so stealing by
+-- exploit is never faster than running. Honest players are always past this point already.
+local function hasWalkedHome(session: PlayerData.Session, position: Vector3, load: any): boolean
+	local speed = Profile.walkSpeed(session.profile, 0, false)
+	return Layout.isReachable(load.from, { x = position.X, z = position.Z }, os.clock() - load.startedAt, speed)
+end
+
+local function haveAllWalkedHome(session: PlayerData.Session, position: Vector3, eggs: { Carry.Egg }): boolean
+	for _, egg in eggs do
+		if not hasWalkedHome(session, position, egg) then
+			return false
+		end
+	end
+	return true
+end
+
 -- Position checks for everyone's own base, a few times per second.
 function Plots.step()
 	for player, plot in plotByPlayer do
@@ -271,13 +284,18 @@ function Plots.step()
 			continue
 		end
 		local position, index = root.Position, plot.view.index
+		local theft = Carry.theft(player)
+		if theft and os.clock() - theft.startedAt > Config.TheftSeconds then
+			Carry.dropAll(player)
+			theft = nil
+		end
 		if not Layout.isInPlot(index, position.X, position.Z) then
 			continue
 		end
-		if Carry.theft(player) then
+		if theft and hasWalkedHome(session, position, theft) then
 			finishTheft(player, session)
 		end
-		if Carry.eggCount(player) > 0 then
+		if Carry.eggCount(player) > 0 and haveAllWalkedHome(session, position, Carry.eggs(player)) then
 			deliverEggs(player, session)
 		end
 		if isNear(position, index, Layout.CollectPad) then

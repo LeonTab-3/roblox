@@ -33,7 +33,7 @@ function Bonk.swing(player: Player)
 end
 
 function Bonk.give(player: Player)
-	local backpack = player:FindFirstChildOfClass("Backpack")
+	local backpack = player:WaitForChild("Backpack", 5)
 	if not backpack or backpack:FindFirstChild("Bonk Hammer") then
 		return
 	end

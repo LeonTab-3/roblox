@@ -100,4 +100,10 @@ function Layout.plotToWorld(index: number, offset: Point): Point
 	return { x = center.x + side * offset.z, z = center.z - side * offset.x }
 end
 
+-- Whether someone could have walked this far. The slack absorbs lag, never a teleport.
+function Layout.isReachable(from: Point, to: Point, seconds: number, speed: number): boolean
+	local distance = math.sqrt((to.x - from.x) ^ 2 + (to.z - from.z) ^ 2)
+	return distance <= speed * 1.5 * seconds + 12
+end
+
 return Layout

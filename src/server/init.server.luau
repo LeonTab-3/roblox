@@ -75,6 +75,9 @@ local function spawnCharacter(player: Player)
 		warn(`[Server] Could not spawn {player.Name}: {message}`)
 		return
 	end
+	if not player.Parent then
+		return
+	end
 	Carry.refresh(player)
 	Bonk.give(player)
 end
@@ -91,10 +94,16 @@ local function onJoin(player: Player)
 	end
 	Plots.render(player)
 	spawnCharacter(player)
-	if session.offlineEarned >= WELCOME_BACK_MINIMUM then
-		Net.notify(player, `Welcome back! Your dragons made {Format.cash(session.offlineEarned)}.`, "good", "victory")
-	end
 	Shop.loadPasses(session)
+	local earned = session.offlineEarned
+	if session.passes.doubleCash then
+		-- Offline cash was worked out before the pass was known, so the second half follows here.
+		PlayerData.set(session, Profile.addPending(session.profile, earned))
+		earned *= 2
+	end
+	if earned >= WELCOME_BACK_MINIMUM then
+		Net.notify(player, `Welcome back! Your dragons made {Format.cash(earned)}.`, "good", "victory")
+	end
 end
 
 local function onLeave(player: Player)

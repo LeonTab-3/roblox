@@ -145,6 +145,7 @@ Config.NestRespawnMax = 14
 Config.ShieldSeconds = 60
 Config.ShieldCooldown = 45
 Config.StealHoldSeconds = 2.5
+Config.TheftSeconds = 60 -- after this the dragon runs home by itself
 Config.StealProtectedBelow = 3 -- bases with fewer dragons cannot be robbed
 Config.BonkRange = 11
 Config.BonkCooldown = 0.8

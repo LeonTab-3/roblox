@@ -15,6 +15,9 @@ local PlayerData = require(script.Parent.PlayerData)
 
 local Dragon = {}
 
+-- Positions reach the server late, so its fire trails the one players see by this much.
+local LAG_GRACE_SECONDS = 0.2
+
 local state = DragonCycle.new()
 
 local function publishPhase()
@@ -51,8 +54,8 @@ function Dragon.step(dt: number)
 	local before = state
 	state = DragonCycle.step(state, dt)
 	if before.phase == "Fire" then
-		local toZ = if state.phase == "Fire" then Layout.fireFrontZ(state.elapsed) else 0
-		burn(Layout.fireFrontZ(before.elapsed), toZ)
+		local toZ = if state.phase == "Fire" then Layout.fireFrontZ(state.elapsed - LAG_GRACE_SECONDS) else 0
+		burn(Layout.fireFrontZ(before.elapsed - LAG_GRACE_SECONDS), toZ)
 	end
 	if state.phase ~= before.phase then
 		publishPhase()

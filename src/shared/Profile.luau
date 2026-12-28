@@ -181,6 +181,10 @@ function Profile.addCash(profile: Profile, amount: number): Profile
 	return with(profile, { cash = profile.cash + amount })
 end
 
+function Profile.addPending(profile: Profile, amount: number): Profile
+	return with(profile, { pending = profile.pending + amount })
+end
+
 function Profile.accrue(profile: Profile, seconds: number, multiplier: number): Profile
 	local income = Profile.incomePerSecond(profile, multiplier)
 	if income == 0 then
