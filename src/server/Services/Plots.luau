@@ -61,7 +61,6 @@ function Plots.assign(player: Player): boolean
 			plot.shieldUntil = 0
 			plot.shieldReadyAt = 0
 			plotByPlayer[player] = plot
-			plot.view.ownerLabel.Text = player.DisplayName .. "'s Lair"
 			player.RespawnLocation = plot.view.spawn
 			player:SetAttribute("PlotIndex", plot.view.index)
 			return true
@@ -80,7 +79,7 @@ function Plots.free(player: Player)
 	end
 	plot.shown = {}
 	plot.owner = nil
-	plot.view.ownerLabel.Text = "Free base"
+	PlotBuilder.setOwner(plot.view, nil, 0)
 	plot.view.cashLabel.Text = ""
 	plot.view.shieldLabel.Text = ""
 	PlotBuilder.setShield(plot.view, false)
@@ -151,6 +150,7 @@ function Plots.render(player: Player)
 		end
 	end
 	PlotBuilder.setSlots(plot.view, Profile.slots(session.profile))
+	PlotBuilder.setOwner(plot.view, player.DisplayName, session.profile.rebirths)
 	player:SetAttribute("Companion", companionOf(session.profile))
 end
 

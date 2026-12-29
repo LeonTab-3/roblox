@@ -658,6 +658,9 @@ test("rebirth works through the remote", function()
 	Harness.signal(game.ReplicatedStorage.Remotes.Action, "OnServerEvent"):Fire(alice, "rebirth")
 	equal(profileOf(alice).rebirths, 1)
 	equal(profileOf(alice).cash, 0)
+	local plot = game.Workspace.Map["Plot" .. alice:GetAttribute("PlotIndex")]
+	assert(string.find(plot.Sign:FindFirstChildWhichIsA("TextLabel", true).Text, "🔥1", 1, true), "the sign does not show it")
+	assert(plot.FencePost.Color ~= game.Workspace.Map.Plot8.FencePost.Color, "the fence looks the same")
 end)
 
 test("a purchase pays out once, even when saving fails at first", function()

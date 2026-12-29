@@ -21,14 +21,28 @@ local DARK_WOOD = Color3.fromRGB(122, 78, 48)
 local LAWN = Color3.fromRGB(146, 220, 98)
 local FENCE_HEIGHT = 2.6
 local FENCE_POST_GAP = 5
+local PET_LABEL_DISTANCE = 32 -- from further away the rows would cover each other
 local TAP_ZONE = Vector3.new(4.4, 5, 4.4)
 local GOLD = Color3.fromRGB(255, 200, 60)
 local SHIELD_BLUE = Color3.fromRGB(90, 190, 255)
+
+-- Rebirths show on the outside: the best style whose `rebirths` are reached counts.
+type Style = { rebirths: number, fence: Color3, material: Enum.Material, lawn: Color3 }
+local STYLES: { Style } = {
+	{ rebirths = 0, fence = FENCE, material = Enum.Material.Wood, lawn = LAWN },
+	{ rebirths = 1, fence = Color3.fromRGB(255, 158, 84), material = Enum.Material.Wood, lawn = LAWN },
+	{ rebirths = 2, fence = Color3.fromRGB(96, 190, 255), material = Enum.Material.Wood, lawn = LAWN },
+	{ rebirths = 3, fence = Color3.fromRGB(214, 224, 238), material = Enum.Material.Metal, lawn = Color3.fromRGB(120, 224, 150) },
+	{ rebirths = 5, fence = GOLD, material = Enum.Material.Metal, lawn = Color3.fromRGB(190, 226, 96) },
+	{ rebirths = 8, fence = Color3.fromRGB(196, 110, 255), material = Enum.Material.Neon, lawn = Color3.fromRGB(150, 120, 226) },
+}
 
 export type View = {
 	index: number,
 	model: Model,
 	ownerLabel: TextLabel,
+	floor: BasePart,
+	fence: { BasePart },
 	cashLabel: TextLabel,
 	shieldLabel: TextLabel,
 	dome: BasePart,
@@ -88,27 +102,30 @@ local function buildPad(model: Model, index: number, offset: Layout.Point, color
 end
 
 -- White picket fence on three sides; the side towards the lane stays open.
-local function buildFence(model: Model, index: number)
+local function buildFence(model: Model, index: number): { BasePart }
+	local parts: { BasePart } = {}
 	local half = Layout.PlotSize / 2
 	local function rail(center: Layout.Point, size: Vector3)
 		for _, y in { 1.2, 2.2 } do
-			Parts.part(model, {
+			local part = Parts.part(model, {
 				name = "Fence",
 				size = size,
 				cframe = frame(index, center, y),
 				color = FENCE,
 				material = Enum.Material.Wood,
 			})
+			table.insert(parts, part)
 		end
 	end
 	local function post(offset: Layout.Point)
-		Parts.part(model, {
+		local part = Parts.part(model, {
 			name = "FencePost",
 			size = Vector3.new(0.9, FENCE_HEIGHT, 0.9),
 			cframe = frame(index, offset, FENCE_HEIGHT / 2 + 0.4),
 			color = FENCE,
 			material = Enum.Material.Wood,
 		})
+		table.insert(parts, part)
 	end
 	rail({ x = 0, z = half }, Vector3.new(Layout.PlotSize, 0.4, 0.3))
 	for step = 0, Layout.PlotSize / FENCE_POST_GAP do
@@ -120,6 +137,7 @@ local function buildFence(model: Model, index: number)
 			post({ x = side * half, z = -half + step * FENCE_POST_GAP })
 		end
 	end
+	return parts
 end
 
 function PlotBuilder.build(parent: Instance, index: number): View
@@ -134,7 +152,7 @@ function PlotBuilder.build(parent: Instance, index: number): View
 		color = LAWN,
 		material = Enum.Material.Grass,
 	})
-	buildFence(model, index)
+	local fence = buildFence(model, index)
 	for _, x in { -9, 9 } do
 		Parts.part(model, {
 			name = "SignPost",
@@ -208,12 +226,34 @@ function PlotBuilder.build(parent: Instance, index: number): View
 		index = index,
 		model = model,
 		ownerLabel = ownerLabel,
+		floor = floor,
+		fence = fence,
 		cashLabel = cashLabel,
 		shieldLabel = shieldLabel,
 		dome = dome,
 		spawn = spawnLocation,
 		pedestals = pedestals,
 	}
+end
+
+-- Without an owner the base goes back to how it was built.
+function PlotBuilder.setOwner(view: View, name: string?, rebirths: number)
+	local style = STYLES[1]
+	for _, candidate in STYLES do
+		if rebirths >= candidate.rebirths then
+			style = candidate
+		end
+	end
+	if not name then
+		view.ownerLabel.Text = "Free base"
+	else
+		view.ownerLabel.Text = if rebirths > 0 then `{name}'s Lair 🔥{rebirths}` else `{name}'s Lair`
+	end
+	view.floor.Color = style.lawn
+	for _, part in view.fence do
+		part.Color = style.fence
+		part.Material = style.material
+	end
 end
 
 function PlotBuilder.setSlots(view: View, unlocked: number)
@@ -292,7 +332,7 @@ function PlotBuilder.showPet(
 		detector.MaxActivationDistance = Config.CrackRange
 		detector.Parent = anchor
 	end
-	local label = floatingLabel(anchor, UDim2.fromOffset(150, 46), 3.6, 60)
+	local label = floatingLabel(anchor, UDim2.fromOffset(150, 46), 3.6, PET_LABEL_DISTANCE)
 	label.Name = "PetLabel"
 	label.TextColor3 = Config.RarityColors[species.rarity]
 	if isStolen then

@@ -14,6 +14,7 @@ eine der grünen Nischen.
 - Fusion: drei gleiche Drachen werden zu einem stärkeren
 - Tägliche Geschenke, drei Quests am Tag, Bonus für volle Index-Reihen und für Freunde auf dem Server
 - Pfeil für Neulinge und zur nächsten Nische, Bestenliste über alle Server, dein bester Drache läuft mit
+- Mit jedem Rebirth wird deine Base sichtbar schicker (bis Neon-Lila ab Rebirth 8)
 - Speichern, Offline-Verdienst, Drachen-Index, Handy-Unterstützung
 - Eier per Antippen aufknacken, Drachen streicheln, große Schlüpf-Show für seltene Drachen
 - Cartoon-UI mit 3D-Icons, dazu Knack- und Plopp-Sounds, Vogelgezwitscher und ruhige Musik
