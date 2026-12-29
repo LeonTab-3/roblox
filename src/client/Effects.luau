@@ -1,7 +1,6 @@
 --!strict
--- Everything that only looks good: fire wall, dragon face, camera shake, idle dragons, sky.
+-- Everything that moves: fire wall, dragon face, camera shake, hopping dragons and floating eggs.
 
-local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -9,15 +8,16 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Layout = require(ReplicatedStorage.Shared.Layout)
 
+local BaseView = require(script.Parent.BaseView)
 local Sounds = require(script.Parent.Sounds)
+local Ui = require(script.Parent.Ui)
 
 local player = Players.LocalPlayer
-local world = ReplicatedStorage:WaitForChild("WorldState")
 
 local BOB_DISTANCE = 130
 local SHAKE_DISTANCE = 300
-local NORMAL_SKY = Lighting.OutdoorAmbient
-local BLOOD_SKY = Color3.fromRGB(150, 30, 40)
+local WIGGLE_SECONDS = 0.45
+local APPEAR_SECONDS = 0.4
 local EYE_LOOKS = {
 	Sleep = { height = 0.8, color = Color3.fromRGB(120, 84, 30), throat = 1 },
 	Stir = { height = 3.4, color = Color3.fromRGB(255, 200, 60), throat = 0.5 },
@@ -29,10 +29,14 @@ local Effects = {}
 
 local fireParts: { { part: BasePart, x: number, height: number, phase: number } } = {}
 local fireFolder: Folder
-local dragon: Instance
+local eyes: { BasePart } = {}
+local throat: BasePart
 local jaw: BasePart
 local jawRest: CFrame
 local baseCFrames: { [Model]: CFrame } = {}
+local appearedAt: { [Model]: number } = {}
+local snore: Sound
+local sleepText: TextLabel
 local lastPhase = "Sleep"
 
 local function buildFireWall()
@@ -89,18 +93,22 @@ end
 
 local function updateDragon(phase: string, now: number)
 	local look = EYE_LOOKS[phase] or EYE_LOOKS.Sleep
-	for _, child in dragon:GetChildren() do
-		if child.Name == "Eye" and child:IsA("BasePart") then
-			local height = child.Size.Y + (look.height - child.Size.Y) * 0.2
-			child.Size = Vector3.new(child.Size.X, height, child.Size.Z)
-			child.Color = child.Color:Lerp(look.color, 0.2)
-		elseif child.Name == "Throat" and child:IsA("BasePart") then
-			child.Transparency += (look.throat - child.Transparency) * 0.2
-		end
+	for _, eye in eyes do
+		local height = eye.Size.Y + (look.height - eye.Size.Y) * 0.2
+		eye.Size = Vector3.new(eye.Size.X, height, eye.Size.Z)
+		eye.Color = eye.Color:Lerp(look.color, 0.2)
 	end
+	throat.Transparency += (look.throat - throat.Transparency) * 0.2
 	local breath = math.sin(now * 1.4) * 0.4
 	local drop = if phase == "Fire" then -1.4 elseif phase == "Stir" then -0.8 else breath
 	jaw.CFrame = jaw.CFrame:Lerp(jawRest * CFrame.new(0, drop, 0), 0.15)
+	local isAsleep = phase == "Sleep" or phase == "Rest"
+	if snore.Playing ~= isAsleep then
+		snore.Playing = isAsleep
+	end
+	sleepText.Visible = isAsleep
+	sleepText.Position = UDim2.fromScale(0.5, 0.5 + math.sin(now * 1.4) * 0.12)
+	sleepText.Rotation = math.sin(now * 0.9) * 8
 end
 
 local function shakeCamera(phase: string, elapsed: number, now: number)
@@ -124,6 +132,7 @@ local function trackPets()
 	local function track(instance: Instance)
 		if instance:IsA("Model") and instance.Name == "Pet" and instance:GetAttribute("Bob") then
 			baseCFrames[instance] = instance:GetPivot()
+			appearedAt[instance] = os.clock()
 		end
 	end
 	local map = Workspace:WaitForChild("Map")
@@ -133,7 +142,23 @@ local function trackPets()
 	map.DescendantAdded:Connect(track)
 	map.DescendantRemoving:Connect(function(instance)
 		baseCFrames[instance :: any] = nil
+		appearedAt[instance :: any] = nil
 	end)
+end
+
+-- Eggs rock gently, dragons hop. A tap makes both jiggle.
+local function petOffset(model: Model, phase: number, clock: number): CFrame
+	local tappedAt = BaseView.wiggles[model]
+	local jiggle = 0
+	if tappedAt and clock - tappedAt < WIGGLE_SECONDS then
+		local left = 1 - (clock - tappedAt) / WIGGLE_SECONDS
+		jiggle = math.sin((clock - tappedAt) * 45) * 0.28 * left
+	end
+	if model:FindFirstChild("Shell") then
+		return CFrame.Angles(0, 0, math.sin(phase * 0.8) * 0.05 + jiggle)
+	end
+	local hop = math.abs(math.sin(phase)) * 0.35 + math.abs(jiggle) * 2
+	return CFrame.new(0, hop, 0) * CFrame.Angles(0, math.sin(phase * 0.5) * 0.25, jiggle)
 end
 
 local function animatePets(now: number)
@@ -141,46 +166,64 @@ local function animatePets(now: number)
 	if not camera then
 		return
 	end
-	local eye = camera.CFrame.Position
+	local eye, clock = camera.CFrame.Position, os.clock()
 	for model, base in baseCFrames do
 		if (base.Position - eye).Magnitude < BOB_DISTANCE then
 			local phase = now * 3 + base.Position.X + base.Position.Z
-			local hop = math.abs(math.sin(phase)) * 0.35
-			model:PivotTo(base * CFrame.new(0, hop, 0) * CFrame.Angles(0, math.sin(phase * 0.5) * 0.25, 0))
+			local rise = math.clamp((clock - appearedAt[model]) / APPEAR_SECONDS, 0, 1)
+			local drop = CFrame.new(0, (1 - rise) ^ 2 * 5, 0)
+			model:PivotTo(base * drop * petOffset(model, phase, clock))
 		end
 	end
 end
 
-local function updateSky(now: number)
-	local isBloodMoon = now < ((world:GetAttribute("BloodMoonUntil") or 0) :: number)
-	Lighting.OutdoorAmbient = Lighting.OutdoorAmbient:Lerp(if isBloodMoon then BLOOD_SKY else NORMAL_SKY, 0.03)
+local function buildSleepText()
+	local gui: BillboardGui = Ui.make("BillboardGui", {
+		Name = "SleepText",
+		Size = UDim2.fromScale(26, 13),
+		StudsOffsetWorldSpace = Vector3.new(14, 22, 0),
+		MaxDistance = 700,
+		Parent = jaw,
+	})
+	sleepText = Ui.label({
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromScale(1, 0.7),
+		Text = "Z z z",
+		Parent = gui,
+	}, 4)
 end
 
 function Effects.start()
 	local map = Workspace:WaitForChild("Map")
-	dragon = map:WaitForChild("Dragon")
+	local dragon = map:WaitForChild("Dragon")
+	throat = dragon:WaitForChild("Throat") :: BasePart
+	for _, child in dragon:GetChildren() do
+		if child.Name == "Eye" then
+			table.insert(eyes, child :: BasePart)
+		end
+	end
 	jaw = dragon:WaitForChild("Jaw") :: BasePart
 	jawRest = jaw.CFrame
+	snore = Sounds.snoreFrom(jaw)
+	buildSleepText()
 	buildFireWall()
 	trackPets()
 end
 
-function Effects.step(now: number)
-	local phase = (world:GetAttribute("Phase") or "Sleep") :: string
-	local elapsed = now - ((world:GetAttribute("PhaseStart") or now) :: number)
+function Effects.step(now: number, phase: string, elapsed: number)
 	if phase ~= lastPhase then
 		lastPhase = phase
 		if phase == "Stir" then
 			Sounds.play("stir")
 		elseif phase == "Fire" then
 			Sounds.play("roar")
+			Sounds.play("whoosh")
 		end
 	end
 	updateFireWall(phase, elapsed, now)
 	updateDragon(phase, now)
 	shakeCamera(phase, elapsed, now)
 	animatePets(now)
-	updateSky(now)
 end
 
 return Effects

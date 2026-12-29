@@ -16,6 +16,7 @@ local PlayerData = require(script.Parent.PlayerData)
 local PlotBuilder = require(script.Parent.PlotBuilder)
 
 local STEAL_RANGE = 14
+local CRACK_RANGE_SLACK = 6
 local ANNOUNCED_RARITIES = { Mythic = true, Secret = true }
 local ANNOUNCED_MUTATIONS = { inferno = true, rainbow = true }
 
@@ -153,6 +154,24 @@ function Plots.sell(by: Player, owner: Player, petId: number)
 	PlayerData.set(session, profile)
 	Plots.render(owner)
 	Net.notify(owner, `Sold {petName(pet)} for {Format.cash(value)}`, "good", "collect")
+end
+
+-- One tap on an egg. Only the owner can crack, and only from close by.
+function Plots.crack(player: Player, petId: number)
+	local plot, session, root = plotByPlayer[player], PlayerData.get(player), Carry.root(player)
+	local shown = plot and plot.shown[petId]
+	if not plot or not session or not root or not shown then
+		return
+	end
+	if (root.Position - plot.view.pedestals[shown.slot].Position).Magnitude > Config.CrackRange + CRACK_RANGE_SLACK then
+		return
+	end
+	local profile = Profile.crack(session.profile, petId, os.time())
+	if profile == session.profile then
+		return
+	end
+	PlayerData.set(session, profile)
+	PlotBuilder.setHatchAt(shown.model, (Profile.findPet(profile, petId) :: Profile.Pet).hatchAt :: number)
 end
 
 local function whyNotStealable(thief: Player, victim: Player, petId: number): string?
@@ -311,10 +330,9 @@ function Plots.step()
 	end
 end
 
-local function announceHatch(player: Player, pet: Profile.Pet)
+local function announceHatch(player: Player, pet: Profile.Pet, isNew: boolean)
 	local species = Config.SpeciesById[pet.species]
-	local isSpecial = pet.mutation ~= nil
-	Net.notify(player, `{petName(pet)} hatched!`, if isSpecial then "epic" else "good", "hatch")
+	Net.Hatch:FireClient(player, { petId = pet.id, species = pet.species, mutation = pet.mutation, isNew = isNew })
 	if ANNOUNCED_RARITIES[species.rarity] or ANNOUNCED_MUTATIONS[pet.mutation or ""] then
 		Net.notifyAll(`✨ {player.DisplayName} hatched a {petName(pet)}!`, "epic")
 	end
@@ -328,13 +346,14 @@ function Plots.tick(dt: number)
 		if not session then
 			continue
 		end
+		local known = session.profile.index
 		local luck = Profile.luck(session.profile) * BloodMoon.luck()
 		local profile, hatched = Profile.hatchReady(session.profile, os.time(), luck, function()
 			return random:NextNumber()
 		end)
 		PlayerData.set(session, Profile.accrue(profile, dt, PlayerData.multiplier(session)))
 		for _, pet in hatched do
-			announceHatch(player, pet)
+			announceHatch(player, pet, not known[pet.species])
 		end
 		if #hatched > 0 then
 			Plots.render(player)

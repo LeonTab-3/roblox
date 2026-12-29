@@ -18,13 +18,20 @@ export type Mutation = { id: string, name: string, multiplier: number, chance: n
 
 local Config = {}
 
+-- `color` is the floor, `wall` the canyon rock and `cap` the layer on top of it.
+local function defineZone(name: string, noise: number, hatchSeconds: number, color: Color3, wall: Color3, cap: Color3)
+	return { name = name, noise = noise, hatchSeconds = hatchSeconds, color = color, wall = wall, cap = cap }
+end
+
+local rgb = Color3.fromRGB
+
 Config.Zones = {
-	{ name = "Ember Burrow", color = Color3.fromRGB(96, 74, 66), noise = 4, hatchSeconds = 5 },
-	{ name = "Moss Hollow", color = Color3.fromRGB(62, 88, 62), noise = 5, hatchSeconds = 10 },
-	{ name = "Crystal Rift", color = Color3.fromRGB(66, 80, 122), noise = 6, hatchSeconds = 20 },
-	{ name = "Bone Yard", color = Color3.fromRGB(124, 116, 100), noise = 8, hatchSeconds = 35 },
-	{ name = "Magma Maw", color = Color3.fromRGB(112, 44, 30), noise = 10, hatchSeconds = 50 },
-	{ name = "Dragon's Hoard", color = Color3.fromRGB(134, 100, 34), noise = 13, hatchSeconds = 75 },
+	defineZone("Ember Burrow", 4, 5, rgb(222, 164, 108), rgb(186, 116, 80), rgb(122, 200, 84)),
+	defineZone("Moss Hollow", 5, 10, rgb(116, 188, 96), rgb(98, 130, 92), rgb(72, 168, 74)),
+	defineZone("Crystal Rift", 6, 20, rgb(126, 150, 226), rgb(88, 98, 176), rgb(170, 228, 255)),
+	defineZone("Bone Yard", 8, 35, rgb(230, 216, 184), rgb(176, 154, 128), rgb(248, 240, 220)),
+	defineZone("Magma Maw", 10, 50, rgb(128, 60, 54), rgb(84, 42, 50), rgb(255, 128, 48)),
+	defineZone("Dragon's Hoard", 13, 75, rgb(246, 200, 84), rgb(132, 66, 104), rgb(255, 220, 100)),
 }
 
 Config.RarityColors = {
@@ -58,8 +65,6 @@ local function species(
 		accent = accent,
 	}
 end
-
-local rgb = Color3.fromRGB
 
 -- `id` is written to save data: never rename one that has shipped.
 Config.SpeciesList = {
@@ -119,6 +124,11 @@ Config.ThiefSpeedMultiplier = 0.75
 Config.BaseCarry = 1
 Config.LuckPerLevel = 0.15
 Config.HeatDamagePerMissingLevel = 12
+
+-- Tapping an egg cracks it: every tap takes this share off its hatch time.
+Config.CrackShare = 0.03
+Config.CrackMinSeconds = 0.4
+Config.CrackRange = 34
 
 Config.BaseSlots = 8
 Config.MaxSlots = 16

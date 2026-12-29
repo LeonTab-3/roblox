@@ -9,11 +9,19 @@ local Layout = require(ReplicatedStorage.Shared.Layout)
 local Models = require(ReplicatedStorage.Shared.Models)
 local Profile = require(ReplicatedStorage.Shared.Profile)
 
-local MapBuilder = require(script.Parent.Parent.MapBuilder)
+local Parts = require(script.Parent.Parent.Parts)
 
 local PEDESTAL_TOP = 1.5
-local LOCKED_COLOR = Color3.fromRGB(52, 48, 58)
-local OPEN_COLOR = Color3.fromRGB(150, 140, 158)
+local LOCKED_COLOR = Color3.fromRGB(150, 140, 130)
+local OPEN_COLOR = Color3.fromRGB(255, 236, 196)
+local STRAW = Color3.fromRGB(232, 190, 104)
+local FENCE = Color3.fromRGB(255, 246, 226)
+local WOOD = Color3.fromRGB(168, 112, 66)
+local DARK_WOOD = Color3.fromRGB(122, 78, 48)
+local LAWN = Color3.fromRGB(146, 220, 98)
+local FENCE_HEIGHT = 2.6
+local FENCE_POST_GAP = 5
+local TAP_ZONE = Vector3.new(4.4, 5, 4.4)
 local GOLD = Color3.fromRGB(255, 200, 60)
 local SHIELD_BLUE = Color3.fromRGB(90, 190, 255)
 
@@ -48,22 +56,70 @@ local function floatingLabel(anchor: BasePart, size: UDim2, height: number, dist
 	label.Font = Enum.Font.FredokaOne
 	label.TextScaled = true
 	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextStrokeTransparency = 0.2
 	label.Text = ""
 	label.Parent = gui
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 2.5
+	stroke.Color = Color3.fromRGB(60, 34, 24)
+	stroke.Parent = label
 	return label
 end
 
 local function buildPad(model: Model, index: number, offset: Layout.Point, color: Color3, name: string): TextLabel
-	local pad = MapBuilder.part(model, {
+	local diameter = Layout.PadRadius * 1.9
+	Parts.part(model, {
+		name = "PadRim",
+		size = Vector3.new(diameter + 1.4, 0.5, diameter + 1.4),
+		cframe = frame(index, offset, 0.6),
+		color = Color3.new(1, 1, 1),
+		collide = false,
+		disc = true,
+	})
+	local pad = Parts.part(model, {
 		name = name,
-		size = Vector3.new(Layout.PadRadius * 1.7, 0.4, Layout.PadRadius * 1.7),
-		cframe = frame(index, offset, 0.7),
+		size = Vector3.new(diameter, 0.6, diameter),
+		cframe = frame(index, offset, 0.66),
 		color = color,
 		material = Enum.Material.Neon,
 		collide = false,
+		disc = true,
 	})
-	return floatingLabel(pad, UDim2.fromOffset(180, 58), 4, 110)
+	return floatingLabel(pad, UDim2.fromOffset(160, 50), 2.6, 90)
+end
+
+-- White picket fence on three sides; the side towards the lane stays open.
+local function buildFence(model: Model, index: number)
+	local half = Layout.PlotSize / 2
+	local function rail(center: Layout.Point, size: Vector3)
+		for _, y in { 1.2, 2.2 } do
+			Parts.part(model, {
+				name = "Fence",
+				size = size,
+				cframe = frame(index, center, y),
+				color = FENCE,
+				material = Enum.Material.Wood,
+			})
+		end
+	end
+	local function post(offset: Layout.Point)
+		Parts.part(model, {
+			name = "FencePost",
+			size = Vector3.new(0.9, FENCE_HEIGHT, 0.9),
+			cframe = frame(index, offset, FENCE_HEIGHT / 2 + 0.4),
+			color = FENCE,
+			material = Enum.Material.Wood,
+		})
+	end
+	rail({ x = 0, z = half }, Vector3.new(Layout.PlotSize, 0.4, 0.3))
+	for step = 0, Layout.PlotSize / FENCE_POST_GAP do
+		post({ x = -half + step * FENCE_POST_GAP, z = half })
+	end
+	for _, side in { -1, 1 } do
+		rail({ x = side * half, z = 0 }, Vector3.new(0.3, 0.4, Layout.PlotSize))
+		for step = 0, Layout.PlotSize / FENCE_POST_GAP - 1 do
+			post({ x = side * half, z = -half + step * FENCE_POST_GAP })
+		end
+	end
 end
 
 function PlotBuilder.build(parent: Instance, index: number): View
@@ -71,39 +127,58 @@ function PlotBuilder.build(parent: Instance, index: number): View
 	model.Name = "Plot" .. index
 	local origin = { x = 0, z = 0 }
 
-	local floor = MapBuilder.part(model, {
+	local floor = Parts.part(model, {
 		name = "Floor",
 		size = Vector3.new(Layout.PlotSize, 0.5, Layout.PlotSize),
 		cframe = frame(index, origin, 0.25),
-		color = Color3.fromRGB(92, 78, 104),
-		material = Enum.Material.Slate,
+		color = LAWN,
+		material = Enum.Material.Grass,
 	})
-	local sign = MapBuilder.part(model, {
+	buildFence(model, index)
+	for _, x in { -9, 9 } do
+		Parts.part(model, {
+			name = "SignPost",
+			size = Vector3.new(1.2, 13, 1.2),
+			cframe = frame(index, { x = x, z = 19.6 }, 6.5),
+			color = DARK_WOOD,
+			material = Enum.Material.Wood,
+		})
+	end
+	local sign = Parts.part(model, {
 		name = "Sign",
 		size = Vector3.new(22, 6, 0.8),
 		cframe = frame(index, { x = 0, z = 19 }, 13),
-		color = Color3.fromRGB(44, 34, 54),
-		material = Enum.Material.Wood,
+		color = WOOD,
+		material = Enum.Material.WoodPlanks,
 		collide = false,
 	})
-	local ownerLabel = MapBuilder.sign(sign, Enum.NormalId.Front, "Free base", GOLD)
+	local ownerLabel = Parts.sign(sign, Enum.NormalId.Front, "Free base", GOLD)
 
 	local cashLabel = buildPad(model, index, Layout.CollectPad, GOLD, "CollectPad")
 	local shieldLabel = buildPad(model, index, Layout.ShieldPad, SHIELD_BLUE, "ShieldPad")
 
 	local pedestals = {}
 	for slot = 1, Config.MaxSlots do
-		local pedestal = MapBuilder.part(model, {
+		local pedestal = Parts.part(model, {
 			name = "Pedestal" .. slot,
-			size = Vector3.new(4.4, 1, 4.4),
-			cframe = frame(index, Layout.slotOffset(slot), 1),
+			size = Vector3.new(5.4, 1, 5.4),
+			cframe = frame(index, Layout.slotOffset(slot), 0.9),
 			color = LOCKED_COLOR,
-			material = Enum.Material.Marble,
+			disc = true,
+		})
+		Parts.part(model, {
+			name = "Straw",
+			size = Vector3.new(4.4, 0.3, 4.4),
+			cframe = frame(index, Layout.slotOffset(slot), 1.35),
+			color = STRAW,
+			material = Enum.Material.Fabric,
+			collide = false,
+			disc = true,
 		})
 		table.insert(pedestals, pedestal)
 	end
 
-	local dome = MapBuilder.part(model, {
+	local dome = Parts.part(model, {
 		name = "ShieldDome",
 		size = Vector3.new(Layout.PlotSize + 6, 34, Layout.PlotSize + 6),
 		cframe = frame(index, origin, 4),
@@ -163,6 +238,14 @@ local function prompt(parent: Instance, name: string, text: string, object: stri
 	return created
 end
 
+-- A tapped egg hatches earlier. Clients read the time from the attribute.
+function PlotBuilder.setHatchAt(model: Model, hatchAt: number)
+	local label = model:FindFirstChild("PetLabel", true)
+	if label then
+		label:SetAttribute("HatchAt", hatchAt)
+	end
+end
+
 local function petText(pet: Profile.Pet, species: Config.Species): string
 	local mutation = Config.MutationById[pet.mutation or ""]
 	local prefix = if mutation then mutation.name .. " " else ""
@@ -192,17 +275,23 @@ function PlotBuilder.showPet(
 	model.Name = "Pet"
 	model:PivotTo(frame(view.index, Layout.slotOffset(slot), PEDESTAL_TOP))
 	model:SetAttribute("Bob", not isStolen)
+	model:SetAttribute("PetId", pet.id)
+	model:SetAttribute("OwnerId", owner.UserId)
 
-	-- Invisible part that holds the label and prompts.
-	local anchor = MapBuilder.part(model, {
+	-- Invisible part that holds the label and prompts and catches taps.
+	local anchor = Parts.part(model, {
 		name = "Anchor",
-		size = Vector3.new(1, 1, 1),
+		size = TAP_ZONE,
 		cframe = frame(view.index, Layout.slotOffset(slot), PEDESTAL_TOP + 1.5),
 		color = Color3.new(1, 1, 1),
 		transparency = 1,
 		collide = false,
 	})
-	anchor.CanQuery = false
+	if not isStolen then
+		local detector = Instance.new("ClickDetector")
+		detector.MaxActivationDistance = Config.CrackRange
+		detector.Parent = anchor
+	end
 	local label = floatingLabel(anchor, UDim2.fromOffset(150, 46), 3.6, 60)
 	label.Name = "PetLabel"
 	label.TextColor3 = Config.RarityColors[species.rarity]
@@ -212,6 +301,7 @@ function PlotBuilder.showPet(
 	elseif pet.hatchAt then
 		label.Text = "Hatching..."
 		label:SetAttribute("HatchAt", pet.hatchAt)
+		label:SetAttribute("HatchSeconds", Config.Zones[species.zone].hatchSeconds)
 	else
 		label.Text = petText(pet, species)
 		local sell = prompt(anchor, "SellPrompt", `Sell for {Format.cash(Profile.sellValue(pet))}`, species.name, 1)

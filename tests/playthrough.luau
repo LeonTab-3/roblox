@@ -122,32 +122,47 @@ test("a player joins, gets a base and spawns in it", function()
 	assert(alice.PlayerGui.Hud:FindFirstChild("Upgrades"), "client interface is missing")
 end)
 
+local function click(button)
+	Harness.signal(button, "Activated"):Fire()
+end
+
 test("every window opens, fills and closes", function()
 	local hud = alice.PlayerGui.Hud
-	local function click(button)
-		Harness.signal(button, "Activated"):Fire()
+	for _, name in { "Upgrades", "Index", "Rebirth", "Shop", "Settings" } do
+		local panel = hud:FindFirstChild(name)
+		click(hud:FindFirstChild("Open" .. name, true))
+		equal(panel.Visible, true, name)
+		equal(hud.Shade.Visible, true)
+		click(panel:FindFirstChild("Close", true))
+		equal(panel.Visible, false, name)
+		equal(hud.Shade.Visible, false)
 	end
-	local opened = 0
-	for _, button in hud:GetDescendants() do
-		if not button:IsA("TextButton") or button.Text == "X" then
-			continue
-		end
-		local name = string.match(button.Text, "%a+$")
-		local panel = name and hud:FindFirstChild(name)
-		if panel and button.Parent.Parent == hud then
-			click(button)
-			equal(panel.Visible, true, name)
-			click(panel:FindFirstChildOfClass("TextButton"))
-			equal(panel.Visible, false, name)
-			opened += 1
-		end
-	end
-	equal(opened, 4, "windows including the shop")
 	local cards = 0
-	for _, child in hud.Index:FindFirstChildOfClass("ScrollingFrame"):GetChildren() do
+	for _, child in hud.Index:FindFirstChild("Cards", true):GetChildren() do
 		cards += if child:IsA("Frame") then 1 else 0
 	end
 	equal(cards, #Config.SpeciesList)
+end)
+
+test("the market stalls open the same windows", function()
+	local stall = game.Workspace.Map:FindFirstChild("StallIndex", true)
+	press(stall:FindFirstChild("StallPrompt", true), alice)
+	equal(alice.PlayerGui.Hud.Index.Visible, true)
+	click(alice.PlayerGui.Hud.Shade)
+	equal(alice.PlayerGui.Hud.Index.Visible, false)
+end)
+
+test("settings are remembered on the server", function()
+	local music = game:GetService("SoundService").music
+	equal(music.Volume, 1)
+	click(alice.PlayerGui.Hud:FindFirstChild("OpenSettings", true))
+	local button = alice.PlayerGui.Hud.Settings.Body:FindFirstChildWhichIsA("TextButton", true)
+	click(button)
+	equal(music.Volume, 0)
+	equal(profileOf(alice).settings.music, false)
+	click(button)
+	equal(profileOf(alice).settings.music, true)
+	click(alice.PlayerGui.Hud.Shade)
 end)
 
 test("grabbing an egg fills the backpack and makes noise", function()
@@ -184,6 +199,101 @@ test("a delivered egg hatches, earns and pays out on the pad", function()
 	goHome(alice, Layout.CollectPad)
 	advance(0.5)
 	assert(profileOf(alice).cash > 0, "nothing collected")
+	advance(3)
+end)
+
+test("tapping an egg makes it hatch sooner, but only for its owner and from nearby", function()
+	local session = PlayerData.get(alice)
+	local pet = { id = 0, species = "cinderpup", hatchAt = Harness.time() + 30 }
+	PlayerData.set(session, (Profile.addPet(session.profile, pet, {})))
+	Plots.render(alice)
+	advance(0.5)
+	local id = profileOf(alice).pets[2].id
+	local function hatchAt()
+		return Profile.findPet(profileOf(alice), id).hatchAt
+	end
+	local start = hatchAt()
+	Plots.crack(bob, id)
+	equal(hatchAt(), start, "stranger")
+	Harness.moveTo(alice, 0, -100)
+	Plots.crack(alice, id)
+	equal(hatchAt(), start, "too far away")
+	goHome(alice)
+	local egg = petModel(alice, 2)
+	assert(egg.Crack1, "egg has no cracks")
+	Harness.signal(egg:FindFirstChild("ClickDetector", true), "MouseClick"):Fire(alice)
+	assert(hatchAt() < start, "tap did nothing")
+	equal(egg:FindFirstChild("PetLabel", true):GetAttribute("HatchAt"), hatchAt())
+	for _ = 1, 100 do
+		advance(0.15)
+		if not Profile.findPet(profileOf(alice), id).hatchAt then
+			break
+		end
+		Harness.signal(egg:FindFirstChild("ClickDetector", true), "MouseClick"):Fire(alice)
+	end
+	equal(hatchAt(), nil, "never hatched")
+	PlayerData.set(session, Profile.removePet(profileOf(alice), id))
+	Plots.render(alice)
+end)
+
+test("stroking a dragon squeaks and changes nothing", function()
+	local before = profileOf(alice).pets
+	Harness.signal(petModel(alice, 1):FindFirstChild("ClickDetector", true), "MouseClick"):Fire(alice)
+	equal(profileOf(alice).pets, before)
+end)
+
+test("a swing with the hammer in hand still cracks your egg", function()
+	local session = PlayerData.get(alice)
+	local pet = { id = 0, species = "cinderpup", hatchAt = Harness.time() + 30 }
+	PlayerData.set(session, (Profile.addPet(session.profile, pet, {})))
+	Plots.render(alice)
+	advance(0.5)
+	local egg = petModel(alice, 2)
+	local id = egg:GetAttribute("PetId")
+	local before = Profile.findPet(profileOf(alice), id).hatchAt
+	local hammer = alice.Backpack["Bonk Hammer"]
+	hammer.Parent = alice.Character
+	Harness.signal(alice, "CharacterAdded"):Fire(alice.Character)
+	Harness.mouse = { Target = egg.Anchor }
+	Harness.signal(hammer, "Activated"):Fire()
+	assert(Profile.findPet(profileOf(alice), id).hatchAt < before, "swing did nothing")
+	Harness.mouse = {}
+	hammer.Parent = alice.Backpack
+	PlayerData.set(session, Profile.removePet(profileOf(alice), id))
+	Plots.render(alice)
+	advance(0.5)
+end)
+
+test("the hatch show plays for a new dragon and gets out of the way", function()
+	local show = alice.PlayerGui.HatchShow
+	Harness.advanceUntil(20, function()
+		return not show.Enabled
+	end)
+	local hatch = { petId = 1, species = "glintscale", mutation = "golden", isNew = true }
+	game.ReplicatedStorage.Remotes.Hatch:FireClient(alice, hatch)
+	advance(0.1)
+	equal(show.Enabled, true)
+	local shade = show:FindFirstChildOfClass("TextButton")
+	for _ = 1, 12 do
+		click(shade) -- still hammering on the egg
+		advance(0.1)
+	end
+	equal(show.Enabled, true, "frantic taps skipped the reveal")
+	advance(1.5)
+	click(shade)
+	advance(0.2)
+	equal(show.Enabled, false, "a later tap closes it")
+	game.ReplicatedStorage.Remotes.Hatch:FireClient(alice, hatch)
+	advance(0.5)
+	Harness.moveTo(alice, 0, -50)
+	advance(0.2)
+	equal(show.Enabled, false, "stays up while running into the canyon")
+	advance(3)
+	Harness.moveTo(alice, 0, -50)
+	game.ReplicatedStorage.Remotes.Hatch:FireClient(alice, hatch)
+	advance(0.1)
+	equal(show.Enabled, false, "covers the screen inside the canyon")
+	Harness.moveTo(alice, 0, 20)
 end)
 
 test("grabbing from far away is ignored", function()

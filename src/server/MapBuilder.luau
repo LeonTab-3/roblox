@@ -7,153 +7,154 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Layout = require(ReplicatedStorage.Shared.Layout)
 
+local Decor = require(script.Parent.Decor)
+local Parts = require(script.Parent.Parts)
+
 local MapBuilder = {}
 
-local ROCK = Color3.fromRGB(58, 48, 54)
-local DARK_ROCK = Color3.fromRGB(38, 31, 38)
-local SAFE_GREEN = Color3.fromRGB(90, 255, 150)
-local LAVA = Color3.fromRGB(255, 104, 26)
-local GOLD = Color3.fromRGB(255, 200, 60)
-local DRAGON_BODY = Color3.fromRGB(104, 24, 34)
-local DRAGON_BELLY = Color3.fromRGB(196, 118, 66)
+local rgb = Color3.fromRGB
+local HEDGE = rgb(82, 168, 72)
+local DARK_WOOD = rgb(122, 78, 48)
+local SAFE_GREEN = rgb(90, 255, 150)
+local LAVA = rgb(255, 120, 40)
+local GOLD = rgb(255, 208, 70)
+local WHITE = Color3.new(1, 1, 1)
+local DRAGON_BODY = rgb(196, 52, 62)
+local DRAGON_BELLY = rgb(255, 176, 104)
+local LAWN = { rgb(124, 204, 84), rgb(112, 192, 76) }
+local LAWN_STRIPE = 13
 
-type Options = {
-	name: string?,
-	size: Vector3,
-	cframe: CFrame,
-	color: Color3,
-	material: Enum.Material?,
-	transparency: number?,
-	collide: boolean?,
-	class: string?,
-	round: boolean?,
-}
-
-function MapBuilder.part(parent: Instance, options: Options): BasePart
-	local part = Instance.new((options.class or "Part") :: any) :: BasePart
-	part.Name = options.name or "Part"
-	part.Size = options.size
-	part.CFrame = options.cframe
-	part.Color = options.color
-	part.Material = options.material or Enum.Material.Slate
-	part.Transparency = options.transparency or 0
-	part.Anchored = true
-	part.CanCollide = options.collide ~= false
-	part.CanTouch = false
-	part.TopSurface = Enum.SurfaceType.Smooth
-	part.BottomSurface = Enum.SurfaceType.Smooth
-	if options.round then
-		local mesh = Instance.new("SpecialMesh")
-		mesh.MeshType = Enum.MeshType.Sphere
-		mesh.Parent = part
+local function buildLawn(parent: Instance, width: number, length: number)
+	for index = 0, math.ceil(length / LAWN_STRIPE) - 1 do
+		local depth = math.min(LAWN_STRIPE, length - index * LAWN_STRIPE)
+		Parts.part(parent, {
+			name = "Lawn",
+			size = Vector3.new(width, 4, depth),
+			cframe = CFrame.new(0, -2, index * LAWN_STRIPE + depth / 2),
+			color = LAWN[index % 2 + 1],
+			material = Enum.Material.Grass,
+		})
 	end
-	part.Parent = parent
-	return part
+	Parts.part(parent, {
+		name = "Lane",
+		size = Vector3.new(22, 0.2, length),
+		cframe = CFrame.new(0, 0.05, length / 2),
+		color = rgb(236, 206, 150),
+		material = Enum.Material.Sand,
+	})
+	for index = 0, math.floor(length / 7) - 1 do
+		Parts.part(parent, {
+			name = "SteppingStone",
+			size = Vector3.new(5, 0.3, 5),
+			cframe = CFrame.new(if index % 2 == 0 then -3 else 3, 0.15, 5 + index * 7),
+			color = rgb(250, 232, 196),
+			collide = false,
+			disc = true,
+		})
+	end
 end
 
-function MapBuilder.sign(part: BasePart, face: Enum.NormalId, text: string, color: Color3): TextLabel
-	local gui = Instance.new("SurfaceGui")
-	gui.Face = face
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 24
-	gui.LightInfluence = 0
-	gui.Parent = part
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.FredokaOne
-	label.TextScaled = true
-	label.TextColor3 = color
-	label.TextStrokeTransparency = 0.4
-	label.Text = text
-	label.Parent = gui
-	return label
+local function buildHedge(parent: Instance, size: Vector3, position: Vector3)
+	Parts.part(parent, {
+		name = "Hedge",
+		size = size,
+		cframe = CFrame.new(position),
+		color = HEDGE,
+		material = Enum.Material.Grass,
+	})
+	Parts.part(parent, {
+		name = "HedgeTop",
+		size = Vector3.new(size.X + 1.4, 2, size.Z + 1.4),
+		cframe = CFrame.new(position + Vector3.new(0, size.Y / 2, 0)),
+		color = LAWN[1],
+		material = Enum.Material.Grass,
+	})
 end
 
-local function buildHub(parent: Instance, plotCount: number): number
+local function buildHub(parent: Instance, plotCount: number, random: Random)
 	local rows = math.ceil(plotCount / 2)
 	local length = Layout.FirstPlotZ + rows * Layout.PlotSpacing
 	local width = (Layout.LaneOffset + Layout.PlotSize / 2) * 2 + 24
-	MapBuilder.part(parent, {
-		name = "HubGround",
-		size = Vector3.new(width, 4, length),
-		cframe = CFrame.new(0, -2, length / 2),
-		color = Color3.fromRGB(86, 112, 74),
-		material = Enum.Material.Grass,
-	})
-	MapBuilder.part(parent, {
-		name = "Lane",
-		size = Vector3.new(24, 0.2, length),
-		cframe = CFrame.new(0, 0.1, length / 2),
-		color = Color3.fromRGB(150, 118, 86),
-		material = Enum.Material.Cobblestone,
-	})
+	buildLawn(parent, width, length)
 	for _, side in { -1, 1 } do
-		MapBuilder.part(parent, {
-			name = "HubWall",
-			size = Vector3.new(6, 30, length),
-			cframe = CFrame.new(side * (width / 2 + 3), 13, length / 2),
-			color = ROCK,
-		})
-		-- Closes the gap between the hub walls and the narrower canyon.
+		buildHedge(parent, Vector3.new(6, 16, length), Vector3.new(side * (width / 2 + 3), 6, length / 2))
+		-- Closes the gap between the hub and the narrower canyon.
 		local gap = width / 2 - Layout.HalfWidth
-		MapBuilder.part(parent, {
-			name = "GateWall",
-			size = Vector3.new(gap, 30, 6),
-			cframe = CFrame.new(side * (Layout.HalfWidth + gap / 2), 13, 3),
-			color = ROCK,
-		})
+		buildHedge(parent, Vector3.new(gap, 16, 6), Vector3.new(side * (Layout.HalfWidth + gap / 2), 6, 3))
 	end
-	MapBuilder.part(parent, {
-		name = "HubWall",
-		size = Vector3.new(width + 12, 30, 6),
-		cframe = CFrame.new(0, 13, length + 3),
-		color = ROCK,
-	})
-	return length
+	buildHedge(parent, Vector3.new(width + 12, 16, 6), Vector3.new(0, 6, length + 3))
+
+	local garden = Instance.new("Folder")
+	garden.Name = "Garden"
+	Decor.garden(garden, length, width, random)
+	-- All of them face the bases, so the signs can be read on the way to the canyon.
+	Decor.stall(garden, Vector3.new(-26, 0, 16), math.pi, "UPGRADES", "Upgrades", rgb(96, 200, 96))
+	Decor.stall(garden, Vector3.new(-48, 0, 16), math.pi, "REBIRTH", "Rebirth", rgb(255, 110, 170))
+	Decor.stall(garden, Vector3.new(26, 0, 16), math.pi, "DRAGON INDEX", "Index", rgb(90, 160, 255))
+	Decor.stall(garden, Vector3.new(48, 0, 16), math.pi, "SHOP", "Shop", rgb(172, 120, 255))
+	garden.Parent = parent
 end
 
 local function buildGate(parent: Instance)
 	for _, side in { -1, 1 } do
-		MapBuilder.part(parent, {
+		Parts.part(parent, {
 			name = "GatePillar",
-			size = Vector3.new(8, 34, 8),
+			size = Vector3.new(7, 34, 7),
 			cframe = CFrame.new(side * (Layout.HalfWidth - 4), 17, 3),
-			color = DARK_ROCK,
+			color = DARK_WOOD,
+			material = Enum.Material.Wood,
+			disc = true,
 		})
+		local torch = Parts.part(parent, {
+			name = "Torch",
+			size = Vector3.new(3, 3.6, 3),
+			cframe = CFrame.new(side * (Layout.HalfWidth - 9), 16, 7),
+			color = LAVA,
+			material = Enum.Material.Neon,
+			collide = false,
+			round = true,
+		})
+		local fire = Instance.new("Fire")
+		fire.Size = 6
+		fire.Heat = 8
+		fire.Parent = torch
 	end
-	local beam = MapBuilder.part(parent, {
+	local beam = Parts.part(parent, {
 		name = "GateBeam",
 		size = Vector3.new(Layout.HalfWidth * 2, 12, 10), -- deeper than the pillars, so they do not cover the text
 		cframe = CFrame.new(0, 34, 3),
-		color = DARK_ROCK,
+		color = rgb(168, 112, 66),
+		material = Enum.Material.WoodPlanks,
 	})
-	MapBuilder.sign(beam, Enum.NormalId.Back, "DON'T WAKE THE DRAGON!", LAVA)
-	MapBuilder.sign(beam, Enum.NormalId.Front, "SAFE ZONE", SAFE_GREEN)
+	Parts.sign(beam, Enum.NormalId.Back, "DON'T WAKE THE DRAGON!", GOLD)
+	Parts.sign(beam, Enum.NormalId.Front, "SAFE ZONE", SAFE_GREEN)
 end
 
 local function buildAlcove(parent: Instance, alcove: Layout.Alcove)
 	local x = alcove.side * (Layout.HalfWidth + Layout.AlcoveDepth / 2)
 	local depth, width = Layout.AlcoveDepth, Layout.AlcoveWidth
-	MapBuilder.part(parent, {
+	local wall = Config.Zones[alcove.zone].wall
+	local shade = wall:Lerp(Color3.new(), 0.25)
+	Parts.part(parent, {
 		name = "AlcoveFloor",
 		size = Vector3.new(depth, 4, width),
 		cframe = CFrame.new(x, -1.9, alcove.z),
-		color = Color3.fromRGB(46, 84, 62),
+		color = rgb(120, 214, 130),
+		material = Enum.Material.Grass,
 	})
-	MapBuilder.part(parent, {
+	Parts.part(parent, {
 		name = "AlcoveBack",
 		size = Vector3.new(4, 18, width + 8),
 		cframe = CFrame.new(alcove.side * (Layout.HalfWidth + depth + 2), 9, alcove.z),
-		color = DARK_ROCK,
+		color = shade,
 	})
-	local lintel = MapBuilder.part(parent, {
+	local lintel = Parts.part(parent, {
 		name = "AlcoveLintel",
 		size = Vector3.new(8, Layout.WallHeight - 14, width),
 		cframe = CFrame.new(alcove.side * (Layout.HalfWidth + 4), 14 + (Layout.WallHeight - 14) / 2, alcove.z),
-		color = ROCK,
+		color = wall,
 	})
-	local strip = MapBuilder.part(parent, {
+	local strip = Parts.part(parent, {
 		name = "SafeStrip",
 		size = Vector3.new(0.6, 1.2, width),
 		cframe = CFrame.new(alcove.side * (Layout.HalfWidth - 0.2), 14, alcove.z),
@@ -162,14 +163,14 @@ local function buildAlcove(parent: Instance, alcove: Layout.Alcove)
 		collide = false,
 	})
 	local face = if alcove.side == 1 then Enum.NormalId.Left else Enum.NormalId.Right
-	local board = MapBuilder.part(parent, {
+	local board = Parts.part(parent, {
 		name = "SafeSign",
 		size = Vector3.new(0.4, 5, 14),
 		cframe = CFrame.new(alcove.side * (Layout.HalfWidth - 0.2), 18, alcove.z),
-		color = DARK_ROCK,
+		color = DARK_WOOD,
 		collide = false,
 	})
-	MapBuilder.sign(board, face, "HIDE HERE", SAFE_GREEN)
+	Parts.sign(board, face, "HIDE HERE", SAFE_GREEN)
 	local light = Instance.new("PointLight")
 	light.Color = SAFE_GREEN
 	light.Range = 26
@@ -178,25 +179,48 @@ local function buildAlcove(parent: Instance, alcove: Layout.Alcove)
 	lintel.CastShadow = false
 end
 
+-- One piece of canyon wall inside a single zone, with a coloured layer on top.
+local function buildWallPiece(parent: Instance, side: number, fromZ: number, toZ: number)
+	local info = Config.Zones[Layout.zoneAt((fromZ + toZ) / 2) or #Config.Zones]
+	local depth = 8 + Layout.AlcoveDepth
+	local x = side * (Layout.HalfWidth + depth / 2)
+	local length, middle = fromZ - toZ, (fromZ + toZ) / 2
+	Parts.part(parent, {
+		name = "CanyonWall",
+		size = Vector3.new(depth, Layout.WallHeight, length),
+		cframe = CFrame.new(x, Layout.WallHeight / 2 - 2, middle),
+		color = info.wall,
+		material = Enum.Material.Sandstone,
+	})
+	for index, height in { 12, 27 } do
+		Parts.part(parent, {
+			name = "WallBand",
+			size = Vector3.new(depth, 3, length),
+			cframe = CFrame.new(x - side * 0.3 * index, height, middle),
+			color = info.wall:Lerp(WHITE, 0.08 * index),
+			material = Enum.Material.Sandstone,
+			collide = false,
+		})
+	end
+	Parts.part(parent, {
+		name = "WallCap",
+		size = Vector3.new(depth + 3, 4, length),
+		cframe = CFrame.new(x, Layout.WallHeight - 1, middle),
+		color = info.cap,
+	})
+end
+
 -- Fills the canyon wall between the alcove openings on one side.
 local function buildWall(parent: Instance, side: number, alcoves: { Layout.Alcove })
 	local farEnd = Layout.CaveEndZ - Layout.LairLength
 	local cursor = 0
 	local function fill(toZ: number)
-		local length = cursor - toZ
-		if length <= 0 then
-			return
+		while cursor > toZ + 0.01 do
+			local zoneEnd = -(math.floor(-cursor / Layout.ZoneLength + 1e-6) + 1) * Layout.ZoneLength
+			local stop = if cursor > Layout.CaveEndZ then math.max(toZ, zoneEnd) else toZ
+			buildWallPiece(parent, side, cursor, stop)
+			cursor = stop
 		end
-		MapBuilder.part(parent, {
-			name = "CanyonWall",
-			size = Vector3.new(8 + Layout.AlcoveDepth, Layout.WallHeight, length),
-			cframe = CFrame.new(
-				side * (Layout.HalfWidth + (8 + Layout.AlcoveDepth) / 2),
-				Layout.WallHeight / 2 - 2,
-				toZ + length / 2
-			),
-			color = ROCK,
-		})
 	end
 	for _, alcove in alcoves do
 		if alcove.side == side then
@@ -211,14 +235,14 @@ local function buildZone(parent: Instance, zone: number, random: Random)
 	local info = Config.Zones[zone]
 	local startZ = -(zone - 1) * Layout.ZoneLength
 	local middle = startZ - Layout.ZoneLength / 2
-	MapBuilder.part(parent, {
+	Parts.part(parent, {
 		name = "ZoneFloor",
 		size = Vector3.new(Layout.HalfWidth * 2, 4, Layout.ZoneLength),
 		cframe = CFrame.new(0, -2, middle),
 		color = info.color,
-		material = Enum.Material.Basalt,
+		material = if zone == 2 then Enum.Material.Grass else Enum.Material.Sand,
 	})
-	local line = MapBuilder.part(parent, {
+	local line = Parts.part(parent, {
 		name = "ZoneLine",
 		size = Vector3.new(Layout.HalfWidth * 2, 0.2, 1.5),
 		cframe = CFrame.new(0, 0.1, startZ - 1),
@@ -227,67 +251,61 @@ local function buildZone(parent: Instance, zone: number, random: Random)
 		collide = false,
 	})
 	line.CastShadow = false
-	local board = MapBuilder.part(parent, {
+	local board = Parts.part(parent, {
 		name = "ZoneSign",
 		size = Vector3.new(40, 9, 1),
 		cframe = CFrame.new(0, 25, startZ - 2),
-		color = DARK_ROCK,
+		color = DARK_WOOD,
+		material = Enum.Material.Wood,
 		collide = false,
 	})
 	local requirement = if zone == 1 then "" else `\nHeat Suit Lv {zone - 1} needed`
-	MapBuilder.sign(board, Enum.NormalId.Back, info.name .. requirement, Color3.new(1, 1, 1))
+	Parts.sign(board, Enum.NormalId.Back, info.name .. requirement, info.cap:Lerp(WHITE, 0.35))
 
-	-- Lava cracks and rubble get denser with depth; rubble hugs the walls to keep runs fair.
-	for _ = 1, 3 + zone do
-		local x = random:NextNumber(-Layout.HalfWidth + 8, Layout.HalfWidth - 8)
-		local z = startZ - random:NextNumber(6, Layout.ZoneLength - 6)
-		MapBuilder.part(parent, {
-			name = "LavaCrack",
-			size = Vector3.new(random:NextNumber(0.6, 1.4), 0.15, random:NextNumber(8, 20)),
-			cframe = CFrame.new(x, 0.08, z) * CFrame.Angles(0, random:NextNumber(0, math.pi), 0),
-			color = LAVA,
-			material = Enum.Material.Neon,
+	-- Soft spots on the floor so it does not look like one flat plate.
+	for _ = 1, 12 do
+		local size = random:NextNumber(5, 12)
+		local x = random:NextNumber(-Layout.HalfWidth + 7, Layout.HalfWidth - 7)
+		local z = startZ - random:NextNumber(8, Layout.ZoneLength - 8)
+		Parts.part(parent, {
+			name = "FloorSpot",
+			size = Vector3.new(size, 0.12, size),
+			cframe = CFrame.new(x, 0.04, z),
+			color = info.color:Lerp(if random:NextNumber() < 0.5 then WHITE else info.wall, 0.16),
 			collide = false,
+			disc = true,
 		})
 	end
-	for _ = 1, 8 do
-		local side = if random:NextNumber() < 0.5 then -1 else 1
-		local size = random:NextNumber(4, 11)
-		local z = startZ - random:NextNumber(4, Layout.ZoneLength - 4)
-		MapBuilder.part(parent, {
-			name = "Rubble",
-			size = Vector3.new(size, size * 0.8, size),
-			cframe = CFrame.new(side * (Layout.HalfWidth + 5), Layout.WallHeight - 2, z)
-				* CFrame.Angles(random:NextNumber(0, 1), random:NextNumber(0, 3), 0),
-			color = info.color:Lerp(ROCK, 0.5),
-			collide = false,
-		})
-	end
+
+	local decor = Instance.new("Folder")
+	decor.Name = "Decor" .. zone
+	Decor.zone(decor, zone, random)
+	decor.Parent = parent
 end
 
 local function buildDragonHead(model: Model, z: number)
-	MapBuilder.part(model, {
+	Parts.part(model, {
 		name = "Skull",
 		size = Vector3.new(26, 18, 26),
 		cframe = CFrame.new(0, 15, z),
 		color = DRAGON_BODY,
 		round = true,
 	})
-	MapBuilder.part(model, {
+	Parts.part(model, {
 		name = "Snout",
 		size = Vector3.new(17, 9, 24),
 		cframe = CFrame.new(0, 11.5, z + 14),
 		color = DRAGON_BODY,
 		round = true,
 	})
-	MapBuilder.part(model, {
+	Parts.part(model, {
 		name = "Jaw",
 		size = Vector3.new(15, 5, 24),
 		cframe = CFrame.new(0, 5.5, z + 12),
 		color = DRAGON_BELLY,
 		round = true,
 	})
-	MapBuilder.part(model, {
+	Parts.part(model, {
 		name = "Throat",
 		size = Vector3.new(9, 4, 9),
 		cframe = CFrame.new(0, 8, z + 20),
@@ -297,8 +315,26 @@ local function buildDragonHead(model: Model, z: number)
 		collide = false,
 		round = true,
 	})
+	for index = -3, 3 do
+		Parts.part(model, {
+			name = "Tooth",
+			class = "WedgePart",
+			size = Vector3.new(1.3, 2.4, 1.3),
+			cframe = CFrame.new(index * 1.9, 8.6, z + 23.4 - math.abs(index) * 0.9),
+			color = rgb(255, 250, 235),
+			collide = false,
+		})
+	end
 	for _, side in { -1, 1 } do
-		MapBuilder.part(model, {
+		Parts.part(model, {
+			name = "Cheek",
+			size = Vector3.new(6, 4, 3),
+			cframe = CFrame.new(side * 9.6, 12.5, z + 8.5),
+			color = rgb(255, 128, 128),
+			collide = false,
+			round = true,
+		})
+		Parts.part(model, {
 			name = "Eye",
 			size = Vector3.new(5, 0.8, 3),
 			cframe = CFrame.new(side * 7.5, 18.5, z + 10.5) * CFrame.Angles(0, side * 0.35, side * -0.2),
@@ -307,40 +343,40 @@ local function buildDragonHead(model: Model, z: number)
 			collide = false,
 			round = true,
 		})
-		MapBuilder.part(model, {
+		Parts.part(model, {
 			name = "Nostril",
 			size = Vector3.new(1.6, 1.6, 1.6),
 			cframe = CFrame.new(side * 3.4, 14, z + 24),
-			color = DARK_ROCK,
+			color = rgb(96, 22, 36),
 			collide = false,
 			round = true,
 		})
-		MapBuilder.part(model, {
+		Parts.part(model, {
 			name = "Horn",
 			class = "WedgePart",
 			size = Vector3.new(4, 20, 6),
 			cframe = CFrame.new(side * 8, 29, z - 6) * CFrame.Angles(math.rad(-35), 0, side * -0.3),
-			color = Color3.fromRGB(226, 208, 176),
+			color = rgb(255, 238, 200),
 		})
 	end
 end
 
-local function buildLair(parent: Instance)
+local function buildLair(parent: Instance, random: Random)
 	local lairMiddle = Layout.CaveEndZ - Layout.LairLength / 2
-	MapBuilder.part(parent, {
+	Parts.part(parent, {
 		name = "LairFloor",
 		size = Vector3.new(Layout.HalfWidth * 2, 4, Layout.LairLength),
 		cframe = CFrame.new(0, -2, lairMiddle),
-		color = Color3.fromRGB(196, 148, 40),
+		color = rgb(255, 206, 84),
 		material = Enum.Material.Pebble,
 	})
-	MapBuilder.part(parent, {
+	Parts.part(parent, {
 		name = "LairBack",
 		size = Vector3.new(Layout.HalfWidth * 2 + 60, Layout.WallHeight + 30, 8),
 		cframe = CFrame.new(0, 35, Layout.CaveEndZ - Layout.LairLength - 4),
-		color = DARK_ROCK,
+		color = Config.Zones[#Config.Zones].wall,
 	})
-	MapBuilder.part(parent, {
+	Parts.part(parent, {
 		name = "LairBarrier",
 		size = Vector3.new(Layout.HalfWidth * 2, Layout.WallHeight, 2),
 		cframe = CFrame.new(0, Layout.WallHeight / 2, Layout.CaveEndZ - 1),
@@ -352,7 +388,7 @@ local function buildLair(parent: Instance)
 	dragon.Name = "Dragon"
 	local headZ = Layout.CaveEndZ - 36
 	buildDragonHead(dragon, headZ)
-	MapBuilder.part(dragon, {
+	Parts.part(dragon, {
 		name = "Body",
 		size = Vector3.new(64, 46, 70),
 		cframe = CFrame.new(0, 14, headZ - 48),
@@ -360,7 +396,7 @@ local function buildLair(parent: Instance)
 		round = true,
 	})
 	for _, side in { -1, 1 } do
-		MapBuilder.part(dragon, {
+		Parts.part(dragon, {
 			name = "Wing",
 			class = "WedgePart",
 			size = Vector3.new(3, 46, 58),
@@ -369,7 +405,7 @@ local function buildLair(parent: Instance)
 		})
 	end
 	for index = 0, 5 do
-		MapBuilder.part(dragon, {
+		Parts.part(dragon, {
 			name = "Spike",
 			class = "WedgePart",
 			size = Vector3.new(2, 9, 8),
@@ -378,6 +414,15 @@ local function buildLair(parent: Instance)
 		})
 	end
 	dragon.Parent = parent
+
+	local hoard = Instance.new("Folder")
+	hoard.Name = "Hoard"
+	for index = 0, 11 do
+		local side = if index % 2 == 0 then -1 else 1
+		local position = Vector3.new(side * random:NextNumber(21, 35), 0.6, Layout.CaveEndZ - 8 - index * 6)
+		Decor.goldPile(hoard, position, random:NextNumber(1.2, 2.2), random)
+	end
+	hoard.Parent = parent
 end
 
 function MapBuilder.build(plotCount: number): Folder
@@ -385,7 +430,7 @@ function MapBuilder.build(plotCount: number): Folder
 	map.Name = "Map"
 	local random = Random.new(2026)
 
-	buildHub(map, plotCount)
+	buildHub(map, plotCount, random)
 	buildGate(map)
 	local alcoves = Layout.alcoves()
 	for _, alcove in alcoves do
@@ -397,7 +442,7 @@ function MapBuilder.build(plotCount: number): Folder
 	for zone = 1, #Config.Zones do
 		buildZone(map, zone, random)
 	end
-	buildLair(map)
+	buildLair(map, random)
 
 	map.Parent = Workspace
 	return map

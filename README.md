@@ -11,7 +11,10 @@ eine der grünen Nischen.
 - Drachen aus anderen Basen klauen, dagegen helfen Schild und Bonk-Hammer
 - Blood Moon alle 10 Minuten: 5x Mutations-Chance
 - Speichern, Offline-Verdienst, Drachen-Index, Handy-Unterstützung
-- Keine hochgeladenen Assets nötig: Map, Drachen und UI entstehen komplett aus Code
+- Eier per Antippen aufknacken, Drachen streicheln, große Schlüpf-Show für seltene Drachen
+- Cartoon-UI mit 3D-Icons, dazu Knack- und Plopp-Sounds, Vogelgezwitscher und ruhige Musik
+- Keine hochgeladenen Assets nötig: Map, Drachen, Icons und UI entstehen komplett aus Code.
+  Sounds und Musik kommen aus Roblox' lizenzierter Bibliothek (Pro Sound Effects und APM)
 
 Die Texte im Spiel sind auf Englisch, weil das die meisten Roblox-Spieler erreicht.
 
@@ -28,8 +31,9 @@ Die Texte im Spiel sind auf Englisch, weil das die meisten Roblox-Spieler erreic
 
 ## Mit Robux Geld verdienen (optional)
 
-Game Passes und Developer Products im Creator Dashboard anlegen und ihre IDs in
-`src/shared/Monetization.luau` eintragen. Solange dort `0` steht, ist der Shop unsichtbar.
+Die Game Passes „2x Cash“ und „+2 Backpack“ sind angelegt und eingetragen. Weitere Angebote im
+Creator Dashboard anlegen und ihre IDs in `src/shared/Monetization.luau` eintragen. Alles, wo
+dort `0` steht, bleibt im Shop unsichtbar.
 Glück und Zufalls-Items gibt es absichtlich nicht für Robux: Roblox verlangt dafür
 angezeigte Gewinnchancen, und in manchen Ländern ist es gesperrt.
 
@@ -39,7 +43,10 @@ angezeigte Gewinnchancen, und in manchen Ländern ist es gesperrt.
 | --- | --- |
 | Preise, Drachen, Chancen, Zeiten | `src/shared/Config.luau` |
 | Map-Maße | `src/shared/Layout.luau` |
-| Sounds | `src/client/Sounds.luau` |
+| Sounds und Musik | `src/client/Sounds.luau` |
+| Farben, Knöpfe und Schrift im UI | `src/client/Ui.luau` |
+| Fenster-Inhalte | `src/client/Panels.luau` |
+| Bäume, Stände und Deko der Zonen | `src/server/Decor.luau` |
 | Aussehen der Drachen und Eier | `src/shared/Models.luau` |
 
 Gebaut wird mit [Rojo](https://rojo.space), getestet mit [Lune](https://lune-org.github.io/docs):

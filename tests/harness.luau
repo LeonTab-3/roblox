@@ -17,10 +17,13 @@ Harness.stores = {}
 Harness.isStudio = false
 Harness.ownedPasses = {}
 Harness.storeDelay = 0
+Harness.sounds = {}
+Harness.mouse = {}
 
 local now = 0
 local EPOCH = 1_800_000_000
 local FRAME = 1 / 30
+local FRAMES_PER_RENDER = 3 -- drawing less often than thinking keeps the tests quick
 local waiting = {}
 
 -- Signals and per-instance extras -------------------------------------------------------------
@@ -96,6 +99,9 @@ end
 local ENGINE_DEFAULTS = {
 	Model = { WorldPivot = CFrame.new() },
 	Humanoid = { Health = 100, CameraOffset = Vector3.zero },
+	ScreenGui = { AbsoluteSize = roblox.Vector2.new(1280, 664), Enabled = true },
+	ViewportFrame = { AbsoluteSize = roblox.Vector2.new(60, 60), AbsolutePosition = roblox.Vector2.new(10, 10) },
+	Sound = { Playing = false },
 }
 local FakeInstance = {
 	new = function(className)
@@ -126,8 +132,15 @@ for _, entry in {
 	{ "ProximityPrompt", "Triggered" },
 	{ "Tool", "Activated" },
 	{ "GuiButton", "Activated" },
+	{ "GuiButton", "MouseButton1Down" },
+	{ "GuiButton", "MouseButton1Up" },
+	{ "GuiObject", "MouseEnter" },
+	{ "GuiObject", "MouseLeave" },
+	{ "ClickDetector", "MouseClick" },
 	{ "MarketplaceService", "PromptGamePassPurchaseFinished" },
 	{ "Instance", "DescendantAdded" },
+	{ "Instance", "ChildAdded" },
+	{ "Player", "CharacterAdded" },
 	{ "Instance", "DescendantRemoving" },
 } do
 	signalProperty(entry[1], entry[2])
@@ -165,7 +178,14 @@ end)
 roblox.implementMethod("Humanoid", "TakeDamage", function(humanoid, amount)
 	humanoid.Health = math.max(0, humanoid.Health - amount)
 end)
-roblox.implementMethod("Sound", "Play", function() end)
+roblox.implementMethod("Sound", "Play", function(sound)
+	table.insert(Harness.sounds, sound.Name)
+end)
+roblox.implementMethod("HapticEffect", "Play", function() end)
+roblox.implementMethod("ParticleEmitter", "Emit", function() end)
+roblox.implementMethod("Camera", "WorldToScreenPoint", function()
+	return Vector3.new(400, 300, 10), true
+end)
 roblox.implementMethod("Workspace", "GetServerTimeNow", function()
 	return EPOCH + now
 end)
@@ -246,6 +266,9 @@ roblox.implementMethod("Players", "GetPlayerByUserId", function(_, userId)
 		end
 	end
 	return nil
+end)
+roblox.implementMethod("Player", "GetMouse", function()
+	return Harness.mouse
 end)
 roblox.implementMethod("Player", "Kick", function(player, reason)
 	extra(player).kicked = reason
@@ -397,7 +420,8 @@ local known, knownTop = {}, {}
 local function topLevelChanged(map)
 	local top, count, changed = {}, 0, false
 	for _, group in map:GetChildren() do
-		if group:IsA("BasePart") then
+		-- Only these two hold things that come and go; the rest is scenery.
+		if group.Name ~= "Nests" and not string.match(group.Name, "^Plot%d") then
 			continue
 		end
 		for _, child in group:GetChildren() do
@@ -422,6 +446,9 @@ local function pumpDescendants()
 	for _, instance in map:GetDescendants() do
 		current[instance] = true
 		if not known[instance] and next(known) then
+			if instance:IsA("BasePart") then
+				instance.Position = instance.CFrame.Position
+			end
 			Harness.signal(map, "DescendantAdded"):Fire(instance)
 		end
 	end
@@ -433,6 +460,7 @@ local function pumpDescendants()
 	known = current
 end
 
+local frames = 0
 local attributes = {}
 local function pumpAttributes()
 	local player = Harness.localPlayer
@@ -445,6 +473,10 @@ local function pumpAttributes()
 			Harness.signal(player, "Attribute:" .. name):Fire()
 		end
 	end
+end
+
+function Harness.time()
+	return EPOCH + now
 end
 
 function Harness.advance(seconds)
@@ -460,10 +492,11 @@ function Harness.advance(seconds)
 			resume(entry.thread, FRAME)
 		end
 		Harness.signal(game:GetService("RunService"), "Heartbeat"):Fire(FRAME)
-		if Harness.localPlayer then
+		frames += 1
+		if Harness.localPlayer and frames % FRAMES_PER_RENDER == 0 then
 			pumpDescendants()
 			pumpAttributes()
-			Harness.signal(game:GetService("RunService"), "RenderStepped"):Fire(FRAME)
+			Harness.signal(game:GetService("RunService"), "RenderStepped"):Fire(FRAME * FRAMES_PER_RENDER)
 		end
 	end
 end

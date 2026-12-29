@@ -46,6 +46,10 @@ end
 
 local function sendState(player: Player, session: PlayerData.Session)
 	local profile = session.profile
+	local hatching = 0
+	for _, pet in profile.pets do
+		hatching += if pet.hatchAt then 1 else 0
+	end
 	Net.State:FireClient(player, {
 		cash = profile.cash,
 		pending = profile.pending,
@@ -54,10 +58,12 @@ local function sendState(player: Player, session: PlayerData.Session)
 		rebirthCost = Profile.rebirthCost(profile),
 		upgrades = profile.upgrades,
 		petCount = #profile.pets,
+		hatching = hatching,
 		slots = Profile.slots(profile),
 		index = profile.index,
 		capacity = PlayerData.carryCapacity(session),
 		passes = session.passes,
+		settings = profile.settings,
 	})
 	setStat(player, "Cash", Format.cash(profile.cash))
 	setStat(player, "Rebirths", tostring(profile.rebirths))
@@ -141,6 +147,18 @@ local actions: { [string]: (Player, PlayerData.Session, any) -> () } = {
 		end
 	end,
 }
+
+actions.crack = function(player, _, petId)
+	if type(petId) == "number" then
+		Plots.crack(player, petId)
+	end
+end
+
+actions.setting = function(_, session, change)
+	if type(change) == "table" and type(change.key) == "string" and type(change.enabled) == "boolean" then
+		PlayerData.set(session, Profile.setSetting(session.profile, change.key, change.enabled))
+	end
+end
 
 local function onAction(player: Player, name: any, argument: any)
 	local session = PlayerData.get(player)

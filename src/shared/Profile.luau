@@ -16,6 +16,7 @@ export type Profile = {
 	nextPetId: number,
 	index: { [string]: boolean },
 	receipts: { string },
+	settings: { [string]: boolean },
 	lastSeen: number,
 }
 
@@ -32,6 +33,11 @@ local function with(profile: Profile, changes: { [string]: any }): Profile
 	return copy
 end
 
+-- Settings the player can switch off. Unknown keys are never stored.
+function Profile.defaultSettings(): { [string]: boolean }
+	return { music = true, effects = true }
+end
+
 function Profile.new(now: number): Profile
 	return {
 		version = VERSION,
@@ -43,6 +49,7 @@ function Profile.new(now: number): Profile
 		nextPetId = 1,
 		index = {},
 		receipts = {},
+		settings = Profile.defaultSettings(),
 		lastSeen = now,
 	}
 end
@@ -95,8 +102,15 @@ function Profile.fromSave(raw: any, now: number): Profile
 			index[id] = true
 		end
 	end
+	local settings = Profile.defaultSettings()
+	for key in settings do
+		if type(raw.settings) == "table" and raw.settings[key] == false then
+			settings[key] = false
+		end
+	end
 	return {
 		version = VERSION,
+		settings = settings,
 		cash = cleanNumber(raw.cash, 0, math.huge),
 		pending = cleanNumber(raw.pending, 0, math.huge),
 		rebirths = math.floor(cleanNumber(raw.rebirths, 0, 1000)),
@@ -314,6 +328,29 @@ function Profile.hatchReady(
 		return profile, hatched
 	end
 	return with(profile, { pets = pets, index = index }), hatched
+end
+
+-- One tap on an egg. Returns the same profile when there is nothing to crack.
+function Profile.crack(profile: Profile, petId: number, now: number): Profile
+	local pet = Profile.findPet(profile, petId)
+	if not pet or not pet.hatchAt or pet.hatchAt <= now then
+		return profile
+	end
+	local full = Config.Zones[Config.SpeciesById[pet.species].zone].hatchSeconds
+	local cracked: Pet = table.clone(pet)
+	cracked.hatchAt = pet.hatchAt - math.max(Config.CrackMinSeconds, full * Config.CrackShare)
+	local pets = table.clone(profile.pets)
+	pets[table.find(pets, pet) :: number] = cracked
+	return with(profile, { pets = pets })
+end
+
+function Profile.setSetting(profile: Profile, key: string, enabled: boolean): Profile
+	if profile.settings[key] == nil then
+		return profile
+	end
+	local settings = table.clone(profile.settings)
+	settings[key] = enabled
+	return with(profile, { settings = settings })
 end
 
 function Profile.discover(profile: Profile, speciesId: string): Profile

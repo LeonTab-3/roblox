@@ -10,7 +10,7 @@ local Models = require(ReplicatedStorage.Shared.Models)
 
 local Carry = require(script.Parent.Carry)
 local Dragon = require(script.Parent.Dragon)
-local MapBuilder = require(script.Parent.Parent.MapBuilder)
+local Parts = require(script.Parent.Parent.Parts)
 local Net = require(script.Parent.Parent.Net)
 local PlayerData = require(script.Parent.PlayerData)
 
@@ -59,7 +59,10 @@ local function addLabel(anchor: BasePart, species: Config.Species)
 	label.Font = Enum.Font.FredokaOne
 	label.TextScaled = true
 	label.TextColor3 = Config.RarityColors[species.rarity]
-	label.TextStrokeTransparency = 0.2
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 2.5
+	stroke.Color = Color3.fromRGB(60, 34, 24)
+	stroke.Parent = label
 	label.Text = `{species.name}\n{Format.cash(species.income)}/s`
 	label.Parent = gui
 end
@@ -143,15 +146,28 @@ local function placeNest(zone: number)
 			break
 		end
 	end
-	local base = MapBuilder.part(folder, {
+	local base = Parts.part(folder, {
 		name = "Nest",
 		size = Vector3.new(6, 1.2, 6),
 		cframe = CFrame.new(x, 0.4, z),
-		color = Color3.fromRGB(116, 82, 48),
-		material = Enum.Material.WoodPlanks,
+		color = Color3.fromRGB(196, 146, 78),
+		material = Enum.Material.Fabric,
 		round = true,
 		collide = false,
 	})
+	for index = 0, 7 do
+		local angle = index * math.pi / 4
+		local rim = CFrame.new(x + math.cos(angle) * 2.6, 0.7, z + math.sin(angle) * 2.6)
+		Parts.part(folder, {
+			name = "Straw",
+			size = Vector3.new(2.6, 0.8, 1.1),
+			cframe = rim * CFrame.Angles(0, -angle + math.pi / 2, 0.15),
+			color = if index % 2 == 0 then Color3.fromRGB(232, 190, 104) else Color3.fromRGB(212, 164, 84),
+			material = Enum.Material.Fabric,
+			round = true,
+			collide = false,
+		})
+	end
 	table.insert(nests, {
 		zone = zone,
 		base = base,

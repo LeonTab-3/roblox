@@ -20,6 +20,7 @@ end
 Net.State = remote("State")
 Net.Notice = remote("Notice")
 Net.Action = remote("Action")
+Net.Hatch = remote("Hatch")
 folder.Parent = ReplicatedStorage
 
 local world = Instance.new("Configuration")

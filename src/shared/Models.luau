@@ -8,6 +8,10 @@ local Models = {}
 
 local BLACK = Color3.fromRGB(18, 16, 22)
 local WHITE = Color3.new(1, 1, 1)
+local BLUSH = Color3.fromRGB(255, 140, 150)
+local SHELL_RADIUS = 1.25
+local SHELL_HALF_HEIGHT = 1.6
+Models.CrackSteps = 8
 local BOSS_RARITY_SCALE = { Legendary = 1.12, Mythic = 1.25, Secret = 0.8 }
 
 type Look = { color: Color3, material: Enum.Material?, transparency: number? }
@@ -55,6 +59,27 @@ local function newModel(name: string): Model
 	return model
 end
 
+-- A zigzag line around the shell, hidden until the egg gets tapped.
+local function addCracks(model: Model)
+	local function onShell(step: number): Vector3
+		local angle = -math.pi / 2 + (step - Models.CrackSteps / 2) * 0.42
+		local height = if step % 2 == 0 then 0.42 else -0.02
+		local radius = SHELL_RADIUS * math.sqrt(1 - (height / SHELL_HALF_HEIGHT) ^ 2) + 0.01
+		return Vector3.new(math.cos(angle) * radius, SHELL_HALF_HEIGHT + height, math.sin(angle) * radius)
+	end
+	for step = 1, Models.CrackSteps do
+		local from, to = onShell(step - 1), onShell(step)
+		local crack = wedge(
+			model,
+			"Crack" .. step,
+			Vector3.new(0.1, 0.12, (to - from).Magnitude + 0.08),
+			CFrame.lookAt((from + to) / 2, to),
+			{ color = Color3.fromRGB(70, 44, 40) }
+		)
+		crack.Transparency = 1
+	end
+end
+
 function Models.egg(species: Config.Species): Model
 	local model = newModel("Egg")
 	local rarityColor = Config.RarityColors[species.rarity]
@@ -72,6 +97,8 @@ function Models.egg(species: Config.Species): Model
 		CFrame.new(0, 0.15, 0),
 		{ color = rarityColor, material = Enum.Material.Neon, transparency = 0.35 }
 	)
+	blob(model, "Shine", Vector3.new(0.5, 0.8, 0.3), CFrame.new(-0.55, 2.35, -0.86), { color = WHITE, transparency = 0.25 })
+	addCracks(model)
 	return model
 end
 
@@ -89,6 +116,27 @@ local function addFace(model: Model, accent: Look, s: number)
 			"Pupil",
 			Vector3.new(0.34, 0.46, 0.25) * s,
 			CFrame.new(side * 0.45 * s, 2.72 * s, -1.66 * s),
+			{ color = BLACK }
+		)
+		blob(
+			model,
+			"EyeShine",
+			Vector3.new(0.14, 0.18, 0.12) * s,
+			CFrame.new(side * 0.45 * s + 0.08 * s, 2.86 * s, -1.78 * s),
+			{ color = WHITE, material = Enum.Material.Neon }
+		)
+		blob(
+			model,
+			"Blush",
+			Vector3.new(0.42, 0.24, 0.2) * s,
+			CFrame.new(side * 0.78 * s, 2.4 * s, -1.32 * s),
+			{ color = BLUSH }
+		)
+		blob(
+			model,
+			"Nostril",
+			Vector3.new(0.12, 0.12, 0.12) * s,
+			CFrame.new(side * 0.2 * s, 2.36 * s, -2.02 * s),
 			{ color = BLACK }
 		)
 		wedge(
@@ -120,10 +168,14 @@ local function addLimbs(model: Model, body: Look, accent: Look, s: number)
 	end
 end
 
+function Models.scaleOf(species: Config.Species): number
+	return BOSS_RARITY_SCALE[species.rarity] or 1
+end
+
 function Models.dragonling(species: Config.Species, mutationId: string?): Model
 	local model = newModel("Dragonling")
 	local mutation = Config.MutationById[mutationId or ""]
-	local s = BOSS_RARITY_SCALE[species.rarity] or 1
+	local s = Models.scaleOf(species)
 	local body: Look = { color = species.color }
 	if mutation and mutation.color then
 		local material = if mutation.id == "golden" then Enum.Material.Metal else Enum.Material.Neon
