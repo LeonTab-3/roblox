@@ -90,3 +90,7 @@ lune run tests/balance build/DontWakeTheDragon.rbxl      # Wie schnell kommt man
 ```
 
 Die Tests simulieren Roblox nur. Physik, Grafik, Sound und echtes Netzwerk prüfst du in Studio.
+
+## Autor
+
+Von LeonTabasco ([@LeonTab-3](https://github.com/LeonTab-3))
