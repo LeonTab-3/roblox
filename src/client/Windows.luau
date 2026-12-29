@@ -8,8 +8,8 @@ local Ui = require(script.Parent.Ui)
 
 export type Window = { frame: TextButton, body: ScrollingFrame, update: ((any) -> ())? }
 
-local WIDTH, HEIGHT = 580, 500
-local HEADER = 66
+local WIDTH, HEIGHT = 640, 520
+local HEADER = 70
 local PADDING_TOP, PADDING_BOTTOM = 6, 10
 
 local Windows = {}
@@ -23,7 +23,7 @@ local shade: TextButton = Ui.make("TextButton", {
 	Position = UDim2.fromOffset(0, -100),
 	Size = UDim2.new(1, 0, 1, 200),
 	BackgroundColor3 = Ui.Colors.Ink,
-	BackgroundTransparency = 0.55,
+	BackgroundTransparency = 0.4,
 	BorderSizePixel = 0,
 	AutoButtonColor = false,
 	Text = "",
@@ -37,7 +37,8 @@ local function fitScale(): number
 	if size.X == 0 then
 		return Hud.viewportScale()
 	end
-	return math.min(1.4, size.X * 0.94 / WIDTH, size.Y * 0.92 / HEIGHT)
+	-- The strip left free below is where messages show while a window is open.
+	return math.min(1.4, size.X * 0.94 / WIDTH, size.Y * 0.84 / HEIGHT)
 end
 
 function Windows.close()
@@ -76,60 +77,48 @@ function Windows.create(name: string, title: string, icon: string, color: Color3
 	local frame: TextButton = Ui.make("TextButton", {
 		Name = name,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.45),
 		Size = UDim2.fromOffset(WIDTH, HEIGHT),
-		BackgroundColor3 = Ui.Colors.Cream,
+		BackgroundColor3 = Ui.Colors.Window,
 		Visible = false,
 		ZIndex = 10,
 		AutoButtonColor = false,
 		BorderSizePixel = 0,
 		Text = "",
 		Parent = Hud.gui,
-	}, { Ui.corner(26), Ui.outline(5) })
+	}, { Ui.corner(22), Ui.edge(0.8), Ui.shine(0.18) })
 	local header = Ui.frame({
 		Size = UDim2.new(1, 0, 0, HEADER),
-		BackgroundColor3 = color,
+		BackgroundTransparency = 1,
 		Parent = frame,
-	}, { Ui.corner(26) })
-	-- Squares off the lower corners of the header and adds a soft highlight on top.
+	})
+	-- A line in the window's colour under the title.
 	Ui.frame({
-		Position = UDim2.new(0, 0, 0.5, 0),
-		Size = UDim2.fromScale(1, 0.5),
+		Position = UDim2.new(0, 20, 1, -3),
+		Size = UDim2.new(1, -40, 0, 3),
 		BackgroundColor3 = color,
 		Parent = header,
-	})
-	Ui.frame({
-		Position = UDim2.fromOffset(16, 6),
-		Size = UDim2.new(1, -32, 0, 14),
-		BackgroundColor3 = Ui.Colors.White,
-		BackgroundTransparency = 0.7,
+	}, { Ui.corner(2) })
+	local tile = Ui.frame({
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 20, 0.5, -2),
+		Size = UDim2.fromOffset(46, 46),
+		BackgroundColor3 = color,
 		Parent = header,
-	}, { Ui.corner(7) })
-	Ui.frame({
-		Position = UDim2.new(0, 0, 1, -5),
-		Size = UDim2.new(1, 0, 0, 5),
-		BackgroundColor3 = Ui.Colors.Ink,
-		Parent = header,
-	})
-	Icons.add(icon, header, {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0, 42, 0.5, -8),
-		Size = UDim2.fromOffset(92, 92),
-		Rotation = -8,
-		ZIndex = 3,
-	})
-	Ui.label({
-		Position = UDim2.fromOffset(94, 11),
-		Size = UDim2.new(1, -180, 0, 40),
-		TextXAlignment = Enum.TextXAlignment.Left,
+	}, { Ui.corner(12), Ui.shine(0.2), Ui.edge(0.72) })
+	Icons.add(icon, tile, { Size = UDim2.fromScale(1, 1), ZIndex = 3 })
+	Ui.text({
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 80, 0.5, -2),
+		Size = UDim2.new(1, -160, 0, 32),
 		Text = title,
 		Parent = header,
-	}, 3.5)
+	})
 	Ui.button({
 		Name = "Close",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(1, -38, 0.5, -1),
-		Size = UDim2.fromOffset(48, 50),
+		Position = UDim2.new(1, -42, 0.5, -1),
+		Size = UDim2.fromOffset(44, 44),
 		Parent = header,
 	}, Ui.Colors.Red, "X", Windows.close)
 	local body: ScrollingFrame = Ui.make("ScrollingFrame", {
@@ -138,7 +127,7 @@ function Windows.create(name: string, title: string, icon: string, color: Color3
 		Size = UDim2.new(1, -24, 1, -HEADER - 18),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		ScrollBarThickness = 10,
+		ScrollBarThickness = 6,
 		ScrollBarImageColor3 = color,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 		CanvasSize = UDim2.new(),

@@ -6,9 +6,12 @@ local test, equal = Harness.test, Harness.equal
 local shared = Harness.open(process.args[1]).ReplicatedStorage.Shared
 local context = Harness.newContext()
 local Config = context.require(shared.Config)
+local AttackPlan = context.require(shared.AttackPlan)
 local DragonCycle = context.require(shared.DragonCycle)
 local Format = context.require(shared.Format)
 local Layout = context.require(shared.Layout)
+local Inventory = context.require(shared.Inventory)
+local Items = context.require(shared.Items)
 local Profile = context.require(shared.Profile)
 local Rewards = context.require(shared.Rewards)
 
@@ -48,8 +51,8 @@ end)
 test("zones, shelters and plots are where they should be", function()
 	equal(Layout.zoneAt(5), nil)
 	equal(Layout.zoneAt(-1), 1)
-	equal(Layout.zoneAt(-121), 2)
-	equal(Layout.zoneAt(Layout.CaveEndZ), 6)
+	equal(Layout.zoneAt(-Layout.ZoneLength - 1), 2)
+	equal(Layout.zoneAt(Layout.CaveEndZ), #Config.Zones)
 	equal(Layout.isSheltered(45, -30), true)
 	equal(Layout.isSheltered(39, -30), false)
 	equal(Layout.isSheltered(45, 60), false)
@@ -68,9 +71,9 @@ test("zones, shelters and plots are where they should be", function()
 end)
 
 test("the fire wall passes everyone exactly while it sweeps", function()
-	for _, z in { -5, -300, -719 } do
+	for _, z in { -5, -300, Layout.CaveEndZ + 1 } do
 		local hits, from = 0, Layout.fireFrontZ(0)
-		for frame = 1, 300 do
+		for frame = 1, 30 * 15 do
 			local to = Layout.fireFrontZ(frame / 30)
 			if Layout.isBurned(0, z, from, to) then
 				hits += 1
@@ -85,16 +88,19 @@ test("the fire wall passes everyone exactly while it sweeps", function()
 	equal(Layout.isBurned(0, -10, -50, -45), false, "not there yet")
 end)
 
-test("a starter can always reach shelter from the first three zones", function()
+test("everyone can reach a shelter in time from everywhere", function()
 	local alcoves = Layout.alcoves()
-	for z = -1, -360, -5 do
+	for z = -1, Layout.CaveEndZ + 1, -5 do
+		-- Beginners start slow; nobody gets to the later zones without a few speed levels.
+		local speed = Config.BaseWalkSpeed + (Layout.zoneAt(z) - 1) * Config.SpeedPerLevel
 		local best = math.huge
 		for _, alcove in alcoves do
 			local dz = math.max(0, math.abs(alcove.z - z) - Layout.AlcoveWidth / 2)
-			best = math.min(best, math.sqrt(dz ^ 2 + (Layout.HalfWidth + 2) ^ 2))
+			-- From the far wall for a shelter on the other side.
+			best = math.min(best, math.sqrt(dz ^ 2 + (Layout.HalfWidth * 1.5) ^ 2))
 		end
 		local time = Config.Dragon.stirSeconds + (z - Layout.CaveEndZ) / Config.Dragon.fireSpeed
-		assert(best / Config.BaseWalkSpeed < time, `unfair at z = {z}`)
+		assert(best / speed < time, `unfair at z = {z}: {best / speed} s, but only {time} s`)
 	end
 end)
 
@@ -104,7 +110,7 @@ test("the dragon cycles and noise wakes it early", function()
 	equal(state.meter, 60)
 	equal(DragonCycle.addNoise(DragonCycle.new(), 60, 8).meter, 15)
 	local order = {}
-	for _ = 1, 30 * 40 do
+	for _ = 1, 30 * 50 do
 		local before = state.phase
 		state = DragonCycle.step(state, 1 / 30)
 		if state.phase ~= before then
@@ -113,6 +119,69 @@ test("the dragon cycles and noise wakes it early", function()
 	end
 	equal(table.concat(order, ","), "Stir,Fire,Rest,Sleep")
 	equal(DragonCycle.addNoise({ phase = "Fire", elapsed = 0, meter = 100 }, 5, 1).phase, "Fire")
+end)
+
+test("every attack covers its mark, never a shelter, and can be escaped", function()
+	local function half()
+		return 0.5
+	end
+	for _, kind in Config.AttackOrder do
+		for _, z in { -2, -300, Layout.CaveEndZ + 2 } do
+			for _, attack in AttackPlan.create(kind, 10, z, 100, half) do
+				equal(AttackPlan.hits(attack, attack.x, attack.z), true, kind .. " hits its middle")
+				equal(AttackPlan.hits(attack, 45, attack.z), false, kind .. " spares shelters")
+				equal(AttackPlan.hits(attack, attack.x, 5), false, kind .. " spares the safe zone")
+				equal(AttackPlan.hits(attack, attack.x, attack.z - attack.halfZ - 1), false)
+				-- Out of the way in time, even slowed down by a full backpack.
+				local way = if kind == "slam" then attack.halfZ else attack.halfX
+				assert(way / (Config.BaseWalkSpeed * 0.6) < attack.hitAt - 100, kind .. " is unfair")
+			end
+		end
+	end
+	equal(table.concat(AttackPlan.kindsIn(1), ","), "meteor")
+	equal(#AttackPlan.kindsIn(#Config.Zones), #Config.AttackOrder)
+	assert(AttackPlan.pause(100) < AttackPlan.pause(0))
+end)
+
+test("shop items cost what the income allows and stack up to a limit", function()
+	local item = Items.ById.shield
+	equal(Items.price(item, 0), item.minimum)
+	equal(Items.price(item, 1000), 1000 * item.incomeSeconds)
+	local poor, why = Inventory.buy(rich(item.minimum - 1), "shield", 0)
+	equal(why, "poor")
+	equal(Inventory.count(poor, "shield"), 0)
+	equal(select(2, Inventory.buy(rich(1e9), "nonsense", 0)), "unknown")
+	local profile, result = rich(1e9), nil
+	for _ = 1, Items.MaxStack + 1 do
+		profile, result = Inventory.buy(profile, "shield", 0)
+	end
+	equal(result, "full")
+	equal(Inventory.count(profile, "shield"), Items.MaxStack)
+	equal(profile.cash, 1e9 - Items.MaxStack * item.minimum)
+	equal(Inventory.count(Inventory.grant(profile, { shield = 5 }), "shield"), Items.MaxStack + 5)
+	local used, had = Inventory.take(rich(0), "shield")
+	equal(had, false)
+	equal(Inventory.count(used, "shield"), 0)
+end)
+
+test("trails are bought once, worn and taken off, and survive saving", function()
+	local profile = Inventory.buyTrail(rich(3000), "leaf")
+	equal(profile.trail, "leaf")
+	equal(profile.cash, 500)
+	equal(Inventory.buyTrail(profile, "leaf"), profile, "already owned")
+	equal(Inventory.wearTrail(profile, {}, "leaf").trail, "")
+	equal(Inventory.wearTrail(profile, {}, "vip"), profile, "needs the pass")
+	equal(Inventory.wearTrail(profile, { vip = true }, "vip").trail, "vip")
+	equal(select(2, Inventory.buyTrail(rich(1e18), "vip")), "unknown", "not for cash")
+	local saved = Profile.fromSave(Inventory.grant(profile, { dash = 2 }), 0)
+	equal(saved.trail, "leaf")
+	equal(saved.trails.leaf, true)
+	equal(saved.items.dash, 2)
+	local broken = Profile.fromSave({ items = { shield = -4, dash = "x", junk = 3 }, trails = { junk = true }, trail = 7 }, 0)
+	equal(next(broken.items), nil)
+	equal(next(broken.trails), nil)
+	equal(broken.trail, "")
+	equal(Profile.rebirth(Profile.addCash(saved, 1e12)).trails.leaf, true, "rebirth keeps trails")
 end)
 
 test("profiles are never changed in place", function()

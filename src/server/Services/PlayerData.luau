@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Items = require(ReplicatedStorage.Shared.Items)
 local Profile = require(ReplicatedStorage.Shared.Profile)
 
 local STORE_NAME = "Profiles_v1"
@@ -14,11 +15,14 @@ local LOCK_TIMEOUT = 300 -- a crashed server's lock expires after this many seco
 local LOAD_ATTEMPTS = 8
 local LOAD_RETRY_SECONDS = 5
 local SAVE_ATTEMPTS = 3
+local VIP_CASH = 1.25
+local SWIFT_FEET = 1.2
 
 export type Session = {
 	player: Player,
 	profile: Profile.Profile,
 	passes: { [string]: boolean },
+	boosts: { [string]: number }, -- server time at which each one ends
 	friends: number, -- how many of them are on this server
 	offlineEarned: number,
 	dirty: boolean,
@@ -159,6 +163,7 @@ function PlayerData.load(player: Player): Session?
 		player = player,
 		profile = profile,
 		passes = {},
+		boosts = {},
 		friends = 0,
 		offlineEarned = offline,
 		dirty = true,
@@ -216,7 +221,12 @@ function PlayerData.autosave()
 end
 
 function PlayerData.multiplier(session: Session): number
-	return (if session.passes.doubleCash then 2 else 1) * Profile.friendMultiplier(session.friends)
+	local passes = (if session.passes.doubleCash then 2 else 1) * (if session.passes.vip then VIP_CASH else 1)
+	return passes * Profile.friendMultiplier(session.friends)
+end
+
+function PlayerData.speedFactor(session: Session): number
+	return (if session.boosts.dash then Items.DashSpeed else 1) * (if session.passes.swiftFeet then SWIFT_FEET else 1)
 end
 
 function PlayerData.carryCapacity(session: Session): number

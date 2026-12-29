@@ -14,6 +14,9 @@ local Layout = server.require(shared.Layout)
 local Monetization = server.require(shared.Monetization)
 Monetization.Products.cashSmall.id = 77 -- pretend one product and one pass were set up
 Monetization.Passes.doubleCash.id = 88
+Monetization.Products.shieldPack.id = 78
+local attackPause = Config.AttackSecondsCalm
+Config.AttackSecondsCalm, Config.AttackSecondsRestless = 1e9, 1e9 -- only the attack tests want them
 
 local alice = Harness.newPlayer(1, "Alice")
 local bob = Harness.newPlayer(2, "Bob")
@@ -515,7 +518,7 @@ end)
 
 test("hot zones hurt without a suit and are fine with one", function()
 	waitForPhase("Sleep")
-	Harness.moveTo(alice, 0, -130)
+	Harness.moveTo(alice, 0, -Layout.ZoneLength - 10)
 	advance(2)
 	assert(alice.Character.Humanoid.Health < 100)
 	equal(alice:GetAttribute("Overheating"), true)
@@ -525,6 +528,90 @@ test("hot zones hurt without a suit and are fine with one", function()
 	local health = alice.Character.Humanoid.Health
 	advance(2)
 	equal(alice.Character.Humanoid.Health, health)
+end)
+
+test("the sleeping dragon strikes, and a fire shield saves one life", function()
+	local Attacks = server.require(serverScript.Services.Attacks)
+	waitForPhase("Sleep")
+	alice.Character.Humanoid.Health = 100
+	Harness.moveTo(alice, 0, -60)
+	setCash(alice, 1000)
+	local cash, action = profileOf(alice).cash, game.ReplicatedStorage.Remotes.Action
+	action:FireServer("buyItem", "shield")
+	equal(profileOf(alice).items.shield, 1)
+	assert(profileOf(alice).cash < cash)
+	Attacks.launch("slam", 0, -60)
+	advance(1)
+	assert(game.Workspace:FindFirstChild("Strike"), "the attack is not shown")
+	equal(profileOf(alice).items.shield, 1, "too early")
+	advance(2)
+	equal(profileOf(alice).items.shield, nil)
+	equal(Harness.isAlive(alice), true)
+	assert(sawNotice("Your Fire Shield saved you"))
+	equal(game.Workspace:FindFirstChild("Strike"), nil, "the mark stays behind")
+	advance(3)
+	Attacks.launch("meteor", 0, -60)
+	advance(3)
+	equal(Harness.isAlive(alice), false)
+	assert(sawNotice("Hit by a meteor"))
+	advance(5)
+	equal(Harness.isAlive(alice), true)
+end)
+
+test("attacks come by themselves, but not into shelters", function()
+	Config.AttackSecondsCalm, Config.AttackSecondsRestless = attackPause, 3.5
+	local shelter = Layout.alcoves()[1]
+	waitForPhase("Sleep")
+	Harness.moveTo(alice, shelter.side * (Layout.HalfWidth + 9), shelter.z)
+	advance(20)
+	equal(Harness.isAlive(alice), true)
+	waitForPhase("Rest")
+	waitForPhase("Sleep")
+	Harness.moveTo(alice, 0, -60)
+	assert(Harness.advanceUntil(20, function()
+		return not Harness.isAlive(alice)
+	end), "stood still and nothing happened")
+	Config.AttackSecondsCalm, Config.AttackSecondsRestless = 1e9, 1e9
+	advance(5)
+end)
+
+test("potions, warmers, feathers and trails do what they say", function()
+	local action = game.ReplicatedStorage.Remotes.Action
+	waitForPhase("Sleep")
+	setCash(alice, 1e6)
+	for _, id in { "dash", "quiet", "warmer", "feather" } do
+		action:FireServer("buyItem", id)
+	end
+	advance(1.1)
+	action:FireServer("useItem", "dash")
+	local fast = alice.Character.Humanoid.WalkSpeed
+	assert(fast > Config.BaseWalkSpeed * 1.3, "no faster")
+	assert(alice:GetAttribute("Boost_dash"), "no timer")
+	action:FireServer("useItem", "dash")
+	equal(profileOf(alice).items.dash, nil)
+	action:FireServer("useItem", "quiet")
+	grab(alice, 1)
+	equal(alice:GetAttribute("EggsCarried"), 1)
+	action:FireServer("useItem", "feather")
+	advance(0.5)
+	equal(alice:GetAttribute("EggsCarried"), 0, "the egg came along")
+	action:FireServer("useItem", "warmer")
+	advance(1.2)
+	for _, pet in profileOf(alice).pets do
+		equal(pet.hatchAt, nil)
+	end
+	action:FireServer("trail", "leaf")
+	assert(alice.Character.HumanoidRootPart:FindFirstChild("ShopTrail"))
+	action:FireServer("trail", "leaf")
+	equal(alice.Character.HumanoidRootPart:FindFirstChild("ShopTrail"), nil)
+	action:FireServer("trail", "vip")
+	equal(profileOf(alice).trail, "")
+	advance(46)
+	assert(alice.Character.Humanoid.WalkSpeed < fast)
+	equal(alice:GetAttribute("Boost_dash"), nil)
+	action:FireServer("buyItem", { "dash" })
+	action:FireServer("useItem", "nonsense")
+	setCash(alice, 0)
 end)
 
 test("hostile remote calls do nothing", function()
@@ -681,6 +768,10 @@ test("a purchase pays out once, even when saving fails at first", function()
 	end)
 	equal(answer, Harness.roblox.Enum.ProductPurchaseDecision.PurchaseGranted)
 	equal(profileOf(alice).cash, cash)
+	Harness.spawn(function()
+		process({ PlayerId = 1, ProductId = 78, PurchaseId = "def" })
+	end)
+	equal(profileOf(alice).items.shield, 5)
 	receipt.ProductId = 0
 	equal(process(receipt), Harness.roblox.Enum.ProductPurchaseDecision.NotProcessedYet)
 end)
@@ -693,6 +784,36 @@ test("a faked pass purchase is ignored, a real one counts", function()
 	Harness.ownedPasses[88] = true
 	finished:Fire(alice, 88, true)
 	equal(PlayerData.get(alice).passes.doubleCash, true)
+end)
+
+test("every pass does what it promises", function()
+	local session = PlayerData.get(alice)
+	local speed, factor = alice.Character.Humanoid.WalkSpeed, PlayerData.multiplier(session)
+	local owned = { vip = 91, autoCollect = 92, swiftFeet = 93, phoenix = 94, silentSteps = 95 }
+	local finished = Harness.signal(game:GetService("MarketplaceService"), "PromptGamePassPurchaseFinished")
+	for key, id in owned do
+		Monetization.Passes[key].id = id
+		Harness.ownedPasses[id] = true
+		finished:Fire(alice, id, true)
+		equal(session.passes[key], true, key)
+	end
+	equal(PlayerData.multiplier(session), factor * 1.25)
+	assert(alice.Character.Humanoid.WalkSpeed > speed * 1.19)
+	equal(server.require(serverScript.Services.Boosts).noiseFactor(session), 0.5)
+	advance(2.2)
+	assert(profileOf(alice).pending < 1, "auto collect leaves nothing on the pad")
+	Harness.signal(game.ReplicatedStorage.Remotes.Action, "OnServerEvent"):Fire(alice, "trail", "vip")
+	equal(profileOf(alice).trail, "vip")
+	local plot = game.Workspace.Map["Plot" .. alice:GetAttribute("PlotIndex")]
+	assert(string.find(plot.Sign:FindFirstChildWhichIsA("TextLabel", true).Text, "👑", 1, true))
+	-- The heart saves once, then the shields from the pack are used, one per hit.
+	local Danger = server.require(serverScript.Services.Danger)
+	for hit, left in { 5, 4 } do
+		Danger.strike(alice, "ouch")
+		equal(profileOf(alice).items.shield, left, `shields after hit {hit}`)
+		equal(Harness.isAlive(alice), true)
+		advance(3)
+	end
 end)
 
 test("a save that is open on another server is not touched", function()

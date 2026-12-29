@@ -9,6 +9,7 @@ local Layout = require(ReplicatedStorage.Shared.Layout)
 
 local Decor = require(script.Parent.Decor)
 local Parts = require(script.Parent.Parts)
+local Rocks = require(script.Parent.Rocks)
 
 local MapBuilder = {}
 
@@ -24,6 +25,20 @@ local DRAGON_BELLY = rgb(255, 176, 104)
 local LAWN = { rgb(124, 204, 84), rgb(112, 192, 76) }
 local LAWN_STRIPE = 13
 local BOARD_PLACES = 10
+
+-- What floor and walls of each zone are made of.
+local MATERIALS: { { floor: Enum.Material, wall: Enum.Material } } = {
+	{ floor = Enum.Material.Ground, wall = Enum.Material.Sandstone },
+	{ floor = Enum.Material.Grass, wall = Enum.Material.Rock },
+	{ floor = Enum.Material.Slate, wall = Enum.Material.Basalt },
+	{ floor = Enum.Material.Sand, wall = Enum.Material.Limestone },
+	{ floor = Enum.Material.Basalt, wall = Enum.Material.CrackedLava },
+	{ floor = Enum.Material.Snow, wall = Enum.Material.Glacier },
+	{ floor = Enum.Material.Slate, wall = Enum.Material.Slate },
+	{ floor = Enum.Material.Basalt, wall = Enum.Material.Basalt },
+	{ floor = Enum.Material.Pebble, wall = Enum.Material.Marble },
+}
+assert(#MATERIALS == #Config.Zones, "every zone needs materials")
 
 local function buildLawn(parent: Instance, width: number, length: number)
 	for index = 0, math.ceil(length / LAWN_STRIPE) - 1 do
@@ -184,7 +199,8 @@ end
 
 -- One piece of canyon wall inside a single zone, with a coloured layer on top.
 local function buildWallPiece(parent: Instance, side: number, fromZ: number, toZ: number)
-	local info = Config.Zones[Layout.zoneAt((fromZ + toZ) / 2) or #Config.Zones]
+	local zone = Layout.zoneAt((fromZ + toZ) / 2) or #Config.Zones
+	local info, wallMaterial = Config.Zones[zone], MATERIALS[zone].wall
 	local depth = 8 + Layout.AlcoveDepth
 	local x = side * (Layout.HalfWidth + depth / 2)
 	local length, middle = fromZ - toZ, (fromZ + toZ) / 2
@@ -193,7 +209,7 @@ local function buildWallPiece(parent: Instance, side: number, fromZ: number, toZ
 		size = Vector3.new(depth, Layout.WallHeight, length),
 		cframe = CFrame.new(x, Layout.WallHeight / 2 - 2, middle),
 		color = info.wall,
-		material = Enum.Material.Sandstone,
+		material = wallMaterial,
 	})
 	for index, height in { 12, 27 } do
 		Parts.part(parent, {
@@ -201,7 +217,7 @@ local function buildWallPiece(parent: Instance, side: number, fromZ: number, toZ
 			size = Vector3.new(depth, 3, length),
 			cframe = CFrame.new(x - side * 0.3 * index, height, middle),
 			color = info.wall:Lerp(WHITE, 0.08 * index),
-			material = Enum.Material.Sandstone,
+			material = wallMaterial,
 			collide = false,
 		})
 	end
@@ -234,6 +250,30 @@ local function buildWall(parent: Instance, side: number, alcoves: { Layout.Alcov
 	fill(farEnd)
 end
 
+local function dressZone(parent: Instance, zone: number, random: Random)
+	local info, alcoves = Config.Zones[zone], Layout.alcoves()
+	local look: Rocks.Look = {
+		wall = info.wall,
+		cap = info.cap,
+		color = info.color,
+			wallMaterial = MATERIALS[zone].wall,
+	}
+	local rocks = Instance.new("Folder")
+	rocks.Name = "Rocks" .. zone
+	Rocks.wall(rocks, zone, look, random, function(z)
+		return Decor.isAtAlcove(z, alcoves)
+	end)
+	if zone > 1 then
+		Rocks.arch(rocks, -(zone - 1) * Layout.ZoneLength - 6, look, random)
+	end
+	rocks.Parent = parent
+
+	local decor = Instance.new("Folder")
+	decor.Name = "Decor" .. zone
+	Decor.zone(decor, zone, random)
+	decor.Parent = parent
+end
+
 local function buildZone(parent: Instance, zone: number, random: Random)
 	local info = Config.Zones[zone]
 	local startZ = -(zone - 1) * Layout.ZoneLength
@@ -243,7 +283,7 @@ local function buildZone(parent: Instance, zone: number, random: Random)
 		size = Vector3.new(Layout.HalfWidth * 2, 4, Layout.ZoneLength),
 		cframe = CFrame.new(0, -2, middle),
 		color = info.color,
-		material = if zone == 2 then Enum.Material.Grass else Enum.Material.Sand,
+		material = MATERIALS[zone].floor,
 	})
 	local line = Parts.part(parent, {
 		name = "ZoneLine",
@@ -262,8 +302,8 @@ local function buildZone(parent: Instance, zone: number, random: Random)
 		material = Enum.Material.Wood,
 		collide = false,
 	})
-	local requirement = if zone == 1 then "" else `\nHeat Suit Lv {zone - 1} needed`
-	Parts.sign(board, Enum.NormalId.Back, info.name .. requirement, info.cap:Lerp(WHITE, 0.35))
+	local requirement = if zone == 1 then "No Heat Suit needed" else `Needs Heat Suit Lv {zone - 1}`
+	Parts.sign(board, Enum.NormalId.Back, info.name, info.cap:Lerp(WHITE, 0.35), requirement)
 
 	-- Soft spots on the floor so it does not look like one flat plate.
 	for _ = 1, 12 do
@@ -280,10 +320,7 @@ local function buildZone(parent: Instance, zone: number, random: Random)
 		})
 	end
 
-	local decor = Instance.new("Folder")
-	decor.Name = "Decor" .. zone
-	Decor.zone(decor, zone, random)
-	decor.Parent = parent
+	dressZone(parent, zone, random)
 end
 
 local function buildDragonHead(model: Model, z: number)

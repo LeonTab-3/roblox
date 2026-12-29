@@ -33,6 +33,9 @@ local LIBRARY: { [string]: Entry } = {
 	burn = { ids = { 9119166424 }, volume = 0.7 },
 	stir = { ids = { 9116300504 }, volume = 1, speed = 0.55 },
 	roar = { ids = { 9125629454 }, volume = 1.2, speed = 0.6 },
+	warning = { ids = { 9113583960 }, volume = 0.3, speed = 1.5 },
+	impact = { ids = { 9119166424 }, volume = 1, speed = 0.6, jitter = 0.08 },
+	zap = { ids = { 9114439212 }, volume = 0.8, speed = 1.6 },
 	whoosh = { ids = { 9114439212 }, volume = 0.9 },
 }
 

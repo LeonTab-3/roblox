@@ -179,12 +179,7 @@ function Decor.leaderboard(parent: Instance, origin: CFrame, places: number): { 
 		color = WOOD,
 		material = Enum.Material.WoodPlanks,
 	})
-	local gui = Instance.new("SurfaceGui")
-	gui.Face = Enum.NormalId.Front
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 24
-	gui.LightInfluence = 0
-	gui.Parent = board
+	local panel = Parts.panel(board, Enum.NormalId.Front, Color3.fromRGB(255, 190, 48))
 	local labels = {}
 	for place = 1, places do
 		local label = Instance.new("TextLabel")
@@ -197,10 +192,10 @@ function Decor.leaderboard(parent: Instance, origin: CFrame, places: number): { 
 		label.TextXAlignment = Enum.TextXAlignment.Left
 		label.TextColor3 = MEDALS[place] or Color3.new(1, 1, 1)
 		label.Text = `{place}. ...`
-		label.Parent = gui
+		label.Parent = panel
 		local stroke = Instance.new("UIStroke")
 		stroke.Thickness = 3
-		stroke.Color = Color3.fromRGB(60, 34, 24)
+		stroke.Color = Color3.fromRGB(14, 12, 26)
 		stroke.Parent = label
 		table.insert(labels, label)
 	end
@@ -227,8 +222,10 @@ local function mushroom(parent: Instance, position: Vector3, scale: number, colo
 	end
 end
 
-local function crystal(parent: Instance, position: Vector3, scale: number, random: Random)
-	local colors = { rgb(120, 220, 255), rgb(190, 140, 255), rgb(255, 150, 230) }
+local CRYSTAL_COLORS = { rgb(120, 220, 255), rgb(190, 140, 255), rgb(255, 150, 230) }
+local ICE_COLORS = { rgb(236, 250, 255), rgb(170, 220, 255), rgb(120, 190, 250) }
+
+local function crystal(parent: Instance, position: Vector3, scale: number, random: Random, colors: { Color3 })
 	for _ = 1, 4 do
 		local height = random:NextNumber(4, 9) * scale
 		local tilt = CFrame.Angles(random:NextNumber(-0.45, 0.45), random:NextNumber(0, 3), random:NextNumber(-0.45, 0.45))
@@ -274,6 +271,65 @@ local function lavaPool(parent: Instance, position: Vector3, size: number)
 	end
 end
 
+-- A dark stone needle with a glowing tip and sparks around it.
+local function stormRod(parent: Instance, position: Vector3, scale: number, random: Random)
+	local height = 13 * scale
+	for index = 0, 2 do
+		local width = (3.4 - index) * scale
+		Parts.part(parent, {
+			name = "Decor",
+			size = Vector3.new(width, height / 3 + 0.4, width),
+			cframe = CFrame.new(position + Vector3.new(0, height * (index + 0.5) / 3, 0))
+				* CFrame.Angles(0, random:NextNumber(0, 1.5), 0),
+			color = rgb(58, 62, 88):Lerp(CREAM, index * 0.06),
+			material = Enum.Material.Slate,
+			collide = false,
+		})
+	end
+	local tip = position + Vector3.new(0, height + 1.2 * scale, 0)
+	blob(parent, tip, Vector3.new(2.2, 2.8, 2.2) * scale, rgb(150, 230, 255), Enum.Material.Neon)
+	for index = 0, 2 do
+		local angle = index * 2.1 + random:NextNumber(0, 1)
+		Parts.part(parent, {
+			name = "Decor",
+			size = Vector3.new(0.35, 3.4, 0.35) * scale,
+			cframe = CFrame.new(tip) * CFrame.Angles(angle, angle * 2, 0.9) * CFrame.new(0, 2.4 * scale, 0),
+			color = rgb(255, 240, 130),
+			material = Enum.Material.Neon,
+			collide = false,
+		})
+	end
+end
+
+-- Broken pieces of ground that float over a glowing hole.
+local function voidShards(parent: Instance, position: Vector3, random: Random)
+	for index, look in { { 8, rgb(30, 18, 50) }, { 5.6, rgb(196, 84, 255) } } do
+		local diameter = look[1] :: number
+		Parts.part(parent, {
+			name = "Decor",
+			size = Vector3.new(diameter, 0.2, diameter),
+			cframe = CFrame.new(position + Vector3.new(0, index * 0.07, 0)),
+			color = look[2] :: Color3,
+			material = if index == 1 then Enum.Material.SmoothPlastic else Enum.Material.Neon,
+			collide = false,
+			disc = true,
+		})
+	end
+	for index = 1, 4 do
+		local size = random:NextNumber(1.4, 3.2)
+		local spot = Vector3.new(random:NextNumber(-3, 3), index * 2.6, random:NextNumber(-3, 3))
+		Parts.part(parent, {
+			name = "Decor",
+			class = if index % 2 == 0 then "WedgePart" else "Part",
+			size = Vector3.new(size, size * 1.4, size),
+			cframe = CFrame.new(position + spot) * CFrame.Angles(index, index * 2, 0.6),
+			color = if index == 3 then rgb(214, 110, 255) else rgb(62, 40, 100),
+			material = if index == 3 then Enum.Material.Neon else Enum.Material.Slate,
+			collide = false,
+		})
+	end
+end
+
 function Decor.goldPile(parent: Instance, position: Vector3, scale: number, random: Random)
 	blob(parent, position, Vector3.new(9, 4.6, 9) * scale, rgb(255, 196, 50), Enum.Material.Foil)
 	for _ = 1, 5 do
@@ -310,7 +366,7 @@ local THEMES: { (Instance, Vector3, number, Random) -> () } = {
 		end
 	end,
 	function(parent, position, _, random)
-		crystal(parent, position, random:NextNumber(0.8, 1.4), random)
+		crystal(parent, position, random:NextNumber(0.8, 1.4), random, CRYSTAL_COLORS)
 	end,
 	function(parent, position, side)
 		rib(parent, position, side)
@@ -319,11 +375,21 @@ local THEMES: { (Instance, Vector3, number, Random) -> () } = {
 		lavaPool(parent, position, random:NextNumber(5, 9))
 	end,
 	function(parent, position, _, random)
+		crystal(parent, position, random:NextNumber(1.1, 1.9), random, ICE_COLORS)
+		blob(parent, position, Vector3.new(9, 1.6, 8), rgb(250, 253, 255))
+	end,
+	function(parent, position, _, random)
+		stormRod(parent, position, random:NextNumber(0.8, 1.3), random)
+	end,
+	function(parent, position, _, random)
+		voidShards(parent, position, random)
+	end,
+	function(parent, position, _, random)
 		Decor.goldPile(parent, position, random:NextNumber(0.6, 1.1), random)
 	end,
 }
 
-local function isAtAlcove(z: number, alcoves: { Layout.Alcove }): boolean
+function Decor.isAtAlcove(z: number, alcoves: { Layout.Alcove }): boolean
 	for _, alcove in alcoves do
 		if math.abs(alcove.z - z) < Layout.AlcoveWidth / 2 + 4 then
 			return true
@@ -332,13 +398,15 @@ local function isAtAlcove(z: number, alcoves: { Layout.Alcove }): boolean
 	return false
 end
 
+local PROPS_PER_SIDE = 10
+
 -- Props stand right at the walls and never in front of a shelter.
 function Decor.zone(parent: Instance, zone: number, random: Random)
 	local alcoves = Layout.alcoves()
 	local startZ = -(zone - 1) * Layout.ZoneLength
-	for step = 0, 9 do
-		local z = startZ - 8 - step * (Layout.ZoneLength - 14) / 9
-		if isAtAlcove(z, alcoves) then
+	for step = 0, PROPS_PER_SIDE - 1 do
+		local z = startZ - 14 - step * (Layout.ZoneLength - 24) / (PROPS_PER_SIDE - 1)
+		if Decor.isAtAlcove(z, alcoves) then
 			continue
 		end
 		for _, side in { -1, 1 } do

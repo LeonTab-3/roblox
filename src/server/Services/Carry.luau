@@ -50,7 +50,8 @@ function Carry.refresh(player: Player)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if session and humanoid then
-		humanoid.WalkSpeed = Profile.walkSpeed(session.profile, #load.eggs, load.theft ~= nil)
+		local speed = Profile.walkSpeed(session.profile, #load.eggs, load.theft ~= nil)
+		humanoid.WalkSpeed = speed * PlayerData.speedFactor(session)
 	end
 end
 
@@ -86,6 +87,17 @@ function Carry.addEgg(player: Player, egg: Egg)
 	table.insert(load.eggs, egg)
 	show(player, Models.egg(Config.SpeciesById[egg.species], egg.mutation), 2.6 + (#load.eggs - 1) * 2.8)
 	Carry.refresh(player)
+end
+
+-- The eggs count as fairly carried to this spot, however they got there.
+function Carry.excuseTheWay(player: Player, spot: Layout.Point)
+	local excused = {}
+	for _, egg in loadOf(player).eggs do
+		local copy: Egg = table.clone(egg)
+		copy.from = spot
+		table.insert(excused, copy)
+	end
+	loadOf(player).eggs = excused
 end
 
 function Carry.takeEggs(player: Player): { Egg }

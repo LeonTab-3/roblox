@@ -8,6 +8,7 @@ local Format = require(ReplicatedStorage.Shared.Format)
 local Layout = require(ReplicatedStorage.Shared.Layout)
 local Models = require(ReplicatedStorage.Shared.Models)
 
+local Boosts = require(script.Parent.Boosts)
 local Carry = require(script.Parent.Carry)
 local Dragon = require(script.Parent.Dragon)
 local Parts = require(script.Parent.Parent.Parts)
@@ -118,7 +119,7 @@ function Eggs.grab(player: Player, nest: Nest)
 		startedAt = os.clock(),
 		from = { x = nest.position.X, z = nest.position.Z },
 	})
-	Dragon.noise(Config.Zones[nest.zone].noise)
+	Dragon.noise(Config.Zones[nest.zone].noise * Boosts.noiseFactor(session))
 	session.dirty = true
 end
 

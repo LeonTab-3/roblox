@@ -8,7 +8,7 @@ local Layout = {}
 
 Layout.HalfWidth = 40
 Layout.WallHeight = 44
-Layout.ZoneLength = 120
+Layout.ZoneLength = 150
 Layout.LairLength = 130
 Layout.AlcoveWidth = 24
 Layout.AlcoveDepth = 18
@@ -20,8 +20,9 @@ Layout.PadRadius = 5
 
 Layout.CaveEndZ = -Layout.ZoneLength * #Config.Zones
 
--- Shelters get rarer the deeper you go.
-local ALCOVES_PER_ZONE = { 2, 2, 2, 1, 1, 1 }
+-- The first zone is kind. After that there is one shelter per zone, left and right in turn.
+local KIND_ZONE = 1
+local KIND_ZONE_ROWS = 2
 
 export type Point = { x: number, z: number }
 export type Alcove = { z: number, side: number, zone: number }
@@ -44,10 +45,12 @@ end
 function Layout.alcoves(): { Alcove }
 	local result = {}
 	for zone = 1, #Config.Zones do
-		local count = ALCOVES_PER_ZONE[zone]
+		local isKind = zone == KIND_ZONE
+		local count = if isKind then KIND_ZONE_ROWS else 1
 		for index = 1, count do
 			local depth = (zone - 1 + (index - 0.5) / count) * Layout.ZoneLength
-			for _, side in { -1, 1 } do
+			local sides = if isKind then { -1, 1 } elseif zone % 2 == 0 then { -1 } else { 1 }
+			for _, side in sides do
 				table.insert(result, { z = -depth, side = side, zone = zone })
 			end
 		end

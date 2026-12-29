@@ -31,7 +31,10 @@ Config.Zones = {
 	defineZone("Crystal Rift", 6, 20, rgb(126, 150, 226), rgb(88, 98, 176), rgb(170, 228, 255)),
 	defineZone("Bone Yard", 8, 35, rgb(230, 216, 184), rgb(176, 154, 128), rgb(248, 240, 220)),
 	defineZone("Magma Maw", 10, 50, rgb(128, 60, 54), rgb(84, 42, 50), rgb(255, 128, 48)),
-	defineZone("Dragon's Hoard", 13, 75, rgb(246, 200, 84), rgb(132, 66, 104), rgb(255, 220, 100)),
+	defineZone("Frozen Abyss", 11, 65, rgb(214, 236, 250), rgb(96, 140, 186), rgb(244, 252, 255)),
+	defineZone("Storm Spire", 12, 80, rgb(104, 112, 140), rgb(62, 66, 96), rgb(255, 232, 92)),
+	defineZone("Void Rift", 13, 95, rgb(66, 44, 98), rgb(40, 26, 66), rgb(206, 96, 255)),
+	defineZone("Dragon's Hoard", 14, 110, rgb(246, 200, 84), rgb(132, 66, 104), rgb(255, 220, 100)),
 }
 
 Config.RarityColors = {
@@ -83,9 +86,18 @@ Config.SpeciesList = {
 	species("magmaw", "Magmaw", 5, "Legendary", 9500, 70, rgb(86, 26, 20), rgb(255, 128, 26)),
 	species("solarion", "Solarion", 5, "Legendary", 19000, 25, rgb(255, 176, 34), rgb(255, 244, 186)),
 	species("hellhatch", "Hellhatch", 5, "Mythic", 44000, 5, rgb(176, 14, 34), rgb(26, 12, 16)),
-	species("goldgorger", "Goldgorger", 6, "Mythic", 90000, 70, rgb(255, 208, 58), rgb(172, 28, 58)),
-	species("voidwyrm", "Voidwyrm", 6, "Mythic", 185000, 25, rgb(44, 18, 74), rgb(214, 90, 255)),
-	species("tinytyrant", "Tiny Tyrant", 6, "Secret", 500000, 5, rgb(20, 20, 26), rgb(255, 255, 255)),
+	species("frostnip", "Frostnip", 6, "Legendary", 90000, 70, rgb(176, 224, 255), rgb(255, 255, 255)),
+	species("glacius", "Glacius", 6, "Mythic", 185000, 25, rgb(70, 130, 214), rgb(206, 246, 255)),
+	species("blizzardon", "Blizzardon", 6, "Mythic", 430000, 5, rgb(236, 246, 255), rgb(60, 110, 255)),
+	species("sparkwing", "Sparkwing", 7, "Mythic", 850000, 70, rgb(255, 226, 70), rgb(70, 76, 120)),
+	species("thunderjaw", "Thunderjaw", 7, "Mythic", 1750000, 25, rgb(76, 84, 132), rgb(255, 240, 120)),
+	species("stormking", "Stormking", 7, "Secret", 4000000, 5, rgb(38, 44, 84), rgb(120, 230, 255)),
+	species("shadeling", "Shadeling", 8, "Mythic", 8000000, 70, rgb(84, 50, 130), rgb(236, 160, 255)),
+	species("voidwyrm", "Voidwyrm", 8, "Mythic", 16500000, 25, rgb(44, 18, 74), rgb(214, 90, 255)),
+	species("eclipsor", "Eclipsor", 8, "Secret", 38000000, 5, rgb(18, 14, 30), rgb(255, 150, 60)),
+	species("goldgorger", "Goldgorger", 9, "Mythic", 75000000, 70, rgb(255, 208, 58), rgb(172, 28, 58)),
+	species("crownclaw", "Crownclaw", 9, "Secret", 155000000, 25, rgb(214, 40, 76), rgb(255, 214, 90)),
+	species("tinytyrant", "Tiny Tyrant", 9, "Secret", 420000000, 5, rgb(20, 20, 26), rgb(255, 255, 255)),
 } :: { Species }
 
 local speciesById: { [string]: Species } = {}
@@ -113,7 +125,7 @@ Config.Upgrades = {
 	carry = { name = "Egg Backpack", icon = "🎒", maxLevel = 4, baseCost = 400, growth = 40 },
 	luck = { name = "Lucky Charm", icon = "🍀", maxLevel = 15, baseCost = 250, growth = 2.6 },
 	-- One level per deeper zone; tuned by hand instead of by a curve.
-	suit = { name = "Heat Suit", icon = "🧥", maxLevel = 5, costs = { 600, 60000, 1500000, 25000000, 500000000 } },
+	suit = { name = "Heat Suit", icon = "🧥", maxLevel = 8, costs = { 600, 60000, 1500000, 25000000, 400000000, 2e10, 7e11, 2.5e13 } },
 }
 Config.UpgradeOrder = { "suit", "speed", "carry", "luck" }
 
@@ -137,7 +149,7 @@ Config.MaxOfflineSeconds = 4 * 60 * 60
 Config.OfflineRate = 0.25
 
 Config.RebirthBaseCost = 250000000
-Config.RebirthCostGrowth = 4
+Config.RebirthCostGrowth = 9
 Config.RebirthBonus = 0.5
 
 -- This many equal dragons fuse into one with the next better mutation.
@@ -170,12 +182,24 @@ Config.QuestsPerDay = 3
 Config.QuestReward = { seconds = 150, minimum = 300 }
 
 Config.Dragon = {
-	secondsToWake = 45, -- with nobody making noise
+	secondsToWake = 60, -- with nobody making noise
 	stirSeconds = 4,
-	fireSpeed = 95,
+	fireSpeed = 130,
 	fireThickness = 14,
 	restSeconds = 4,
 }
+
+-- The dragon also strikes in its sleep, more often the more restless it is. Every attack marks the
+-- ground first and only hits after `warn` seconds.
+Config.Attacks = {
+	meteor = { fromZone = 1, warn = 1.8, radius = 9 },
+	slam = { fromZone = 2, warn = 2, halfDepth = 12 },
+	beam = { fromZone = 4, warn = 1.9, halfWidth = 6, halfLength = 60 },
+}
+Config.AttackOrder = { "meteor", "slam", "beam" }
+Config.AttackSecondsCalm = 9 -- pause between two attacks with an empty wake meter
+Config.AttackSecondsRestless = 3.5 -- and with a full one
+Config.MaxMeteors = 7
 
 Config.NestsPerZone = 8
 Config.NestRespawnMin = 6

@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Format = require(ReplicatedStorage.Shared.Format)
+local Inventory = require(ReplicatedStorage.Shared.Inventory)
 local Monetization = require(ReplicatedStorage.Shared.Monetization)
 local Profile = require(ReplicatedStorage.Shared.Profile)
 
@@ -18,9 +19,13 @@ local RETRY_SECONDS = 5
 
 local Shop = {}
 
+-- Set by the entry script, so a fresh pass shows on the character and the base at once.
+Shop.onPass = function(_player: Player) end
+
 local function grantPass(session: PlayerData.Session, key: string)
 	session.passes[key] = true
 	session.dirty = true
+	Shop.onPass(session.player)
 end
 
 -- Yields. `attempts` counts failed requests, and also "no" answers when `waitForYes` is set,
@@ -60,6 +65,16 @@ local function findProduct(productId: number): any
 	return nil
 end
 
+-- What a product gives: helpers for the bag, or cash that fits the player's income.
+local function payOut(session: PlayerData.Session, product: any): (Profile.Profile, string)
+	if product.items then
+		return Inventory.grant(session.profile, product.items), `{product.name} added to your bag!`
+	end
+	local income = Profile.incomePerSecond(session.profile, PlayerData.multiplier(session))
+	local amount = math.max(product.minimum, math.floor(income * product.incomeSeconds))
+	return Profile.addCash(session.profile, amount), `+{Format.cash(amount)}`
+end
+
 function Shop.processReceipt(receipt: any): Enum.ProductPurchaseDecision
 	local player = Players:GetPlayerByUserId(receipt.PlayerId)
 	local session = player and PlayerData.get(player)
@@ -68,11 +83,9 @@ function Shop.processReceipt(receipt: any): Enum.ProductPurchaseDecision
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
 	if not Profile.hasReceipt(session.profile, receipt.PurchaseId) then
-		local income = Profile.incomePerSecond(session.profile, PlayerData.multiplier(session))
-		local amount = math.max(product.minimum, math.floor(income * product.incomeSeconds))
-		local paid = Profile.addCash(session.profile, amount)
+		local paid, reward = payOut(session, product)
 		PlayerData.set(session, Profile.recordReceipt(paid, receipt.PurchaseId))
-		Net.notify(player, `Thank you! +{Format.cash(amount)}`, "epic", "victory")
+		Net.notify(player, `Thank you! {reward}`, "epic", "victory")
 	end
 	-- Only confirm once it is stored. Until then Roblox asks again and the receipt list
 	-- stops it from paying out twice.

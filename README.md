@@ -7,7 +7,10 @@ eine der grünen Nischen.
 
 **Loop:** Ei klauen → heimtragen → ausbrüten → Drache verdient Geld → Upgrades → tiefere Zone → Rebirth
 
-- 6 Zonen, 18 Drachen, 4 Mutationen (Golden bis Rainbow)
+- 9 Zonen, 27 Drachen, 4 Mutationen (Golden bis Rainbow)
+- Der schlafende Drache greift an: Meteore, Krallenschläge und Augenstrahlen, immer mit roter Vorwarnung
+- Lange Wege: nur in der ersten Zone gibt es viele Nischen, danach eine pro Zone
+- Shop: Feuerschild, Sprint-Trank, Schleichsocken, Eierwärmer, Heim-Feder und Trails für Spielgeld
 - Drachen aus anderen Basen klauen, dagegen helfen Schild und Bonk-Hammer
 - Blood Moon alle 10 Minuten: 5x Mutations-Chance
 - Goldenes Ei alle 4 Minuten: eine Lichtsäule zeigt allen, wo es liegt
@@ -17,7 +20,7 @@ eine der grünen Nischen.
 - Mit jedem Rebirth wird deine Base sichtbar schicker (bis Neon-Lila ab Rebirth 8)
 - Speichern, Offline-Verdienst, Drachen-Index, Handy-Unterstützung
 - Eier per Antippen aufknacken, Drachen streicheln, große Schlüpf-Show für seltene Drachen
-- Cartoon-UI mit 3D-Icons, dazu Knack- und Plopp-Sounds, Vogelgezwitscher und ruhige Musik
+- Dunkles, klares UI mit 3D-Icons, dazu Knack- und Plopp-Sounds, Vogelgezwitscher und ruhige Musik
 - Keine hochgeladenen Assets nötig: Map, Drachen, Icons und UI entstehen komplett aus Code.
   Sounds und Musik kommen aus Roblox' lizenzierter Bibliothek (Pro Sound Effects und APM)
 
@@ -36,11 +39,21 @@ Die Texte im Spiel sind auf Englisch, weil das die meisten Roblox-Spieler erreic
 
 ## Mit Robux Geld verdienen (optional)
 
-Die Game Passes „2x Cash“ und „+2 Backpack“ sind angelegt und eingetragen. Weitere Angebote im
-Creator Dashboard anlegen und ihre IDs in `src/shared/Monetization.luau` eintragen. Alles, wo
-dort `0` steht, bleibt im Shop unsichtbar.
-Glück und Zufalls-Items gibt es absichtlich nicht für Robux: Roblox verlangt dafür
-angezeigte Gewinnchancen, und in manchen Ländern ist es gesperrt.
+Alle Angebote sind angelegt und in `src/shared/Monetization.luau` eingetragen:
+
+| Game Pass | Robux | | Paket (beliebig oft kaufbar) | Robux |
+| --- | --- | --- | --- | --- |
+| VIP | 299 | | Pile of Gold | 29 |
+| 2x Cash | 199 | | Dragon's Vault | 99 |
+| Phoenix Heart | 199 | | King's Treasure | 299 |
+| Auto Collect | 149 | | 5 Fire Shields | 49 |
+| Swift Feet | 129 | | 5 Dash Potions | 29 |
+| +2 Backpack | 99 | | 5 Home Feathers | 59 |
+| Silent Steps | 99 | | Explorer Pack | 129 |
+
+Preise ändert man im [Creator Dashboard](https://create.roblox.com/dashboard/creations); der Shop
+zeigt den Preis, den Roblox meldet. Glück und Zufalls-Items gibt es absichtlich nicht für Robux:
+Roblox verlangt dafür angezeigte Gewinnchancen, und in manchen Ländern ist es gesperrt.
 
 ## Etwas ändern
 
@@ -50,7 +63,8 @@ angezeigte Gewinnchancen, und in manchen Ländern ist es gesperrt.
 | Map-Maße | `src/shared/Layout.luau` |
 | Sounds und Musik | `src/client/Sounds.luau` |
 | Farben, Knöpfe und Schrift im UI | `src/client/Ui.luau` |
-| Fenster-Inhalte | `src/client/Panels.luau`, `DailyPanel.luau`, `FusionPanel.luau` |
+| Fenster-Inhalte | `src/client/Panels.luau`, `ShopPanel.luau`, `DailyPanel.luau`, `FusionPanel.luau` |
+| Shop-Items und Trails | `src/shared/Items.luau` |
 | Geschenk-Codes | `src/server/Services/Codes.luau` |
 | Bäume, Stände und Deko der Zonen | `src/server/Decor.luau` |
 | Aussehen der Drachen und Eier | `src/shared/Models.luau` |

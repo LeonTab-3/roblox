@@ -54,10 +54,10 @@ local meterFrame = Ui.frame({
 	Name = "Meter",
 	AnchorPoint = Vector2.new(0.5, 0),
 	Position = UDim2.new(0.5, 0, 0, 8),
-	Size = UDim2.fromOffset(400, 40),
-	BackgroundColor3 = Color3.fromRGB(112, 72, 50),
+	Size = UDim2.fromOffset(420, 44),
+	BackgroundColor3 = Ui.Colors.Window,
 	Parent = gui,
-}, { Ui.corner(20), Ui.outline(4) })
+}, { Ui.corner(20), Ui.outline(2.5), Ui.shine(0.18) })
 local meterTrack = Ui.frame({
 	Position = UDim2.fromOffset(5, 5),
 	Size = UDim2.new(1, -10, 1, -10),
@@ -80,27 +80,27 @@ local dragonBadge = Ui.frame({
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.new(0, 8, 0.5, 0),
 	Size = UDim2.fromOffset(62, 62),
-	BackgroundColor3 = Ui.Colors.Cream,
+	BackgroundColor3 = Ui.Colors.Window,
 	ZIndex = 4,
 	Parent = meterFrame,
-}, { Ui.corner(31), Ui.outline(4) })
+}, { Ui.corner(31), Ui.outline(2.5) })
 Icons.dragon(Config.SpeciesById.magmaw, nil, dragonBadge, { Size = UDim2.fromScale(1, 1), ZIndex = 5 })
 
 local moonFrame = Ui.frame({
 	Name = "Moon",
 	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.new(0.5, 0, 0, 54),
+	Position = UDim2.new(0.5, 0, 0, 58),
 	Size = UDim2.fromOffset(230, 28),
-	BackgroundColor3 = Color3.fromRGB(88, 54, 104),
+	BackgroundColor3 = Color3.fromRGB(92, 58, 132),
 	Parent = gui,
-}, { Ui.corner(14), Ui.outline(3), Ui.shine(0.2) })
+}, { Ui.corner(14), Ui.outline(2), Ui.shine(0.2) })
 Icons.add("moon", moonFrame, { Position = UDim2.fromOffset(2, 0), Size = UDim2.fromOffset(28, 28) })
 local moonLabel = Ui.label({
 	AnchorPoint = Vector2.new(0, 0.5),
 	Position = UDim2.new(0, 34, 0.5, 0),
 	Size = UDim2.new(1, -46, 0, 18),
 	Parent = moonFrame,
-}, 2)
+}, 1.5)
 
 local function updateMeter(now: number)
 	local phase = world:GetAttribute("Phase") or "Sleep"
@@ -153,9 +153,9 @@ local cashFrame = Ui.frame({
 local cashPill = Ui.frame({
 	Position = UDim2.fromOffset(18, 4),
 	Size = UDim2.fromOffset(200, 46),
-	BackgroundColor3 = Ui.Colors.Cream,
+	BackgroundColor3 = Ui.Colors.Window,
 	Parent = cashFrame,
-}, { Ui.corner(23), Ui.outline(4), Ui.shine(0.1) })
+}, { Ui.corner(23), Ui.outline(2.5), Ui.shine(0.1) })
 local cashIcon = Icons.add("coin", cashFrame, {
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.fromOffset(28, 27),
@@ -169,7 +169,7 @@ local cashLabel = Ui.label({
 	TextColor3 = Ui.Colors.Gold,
 	Text = "$0",
 	Parent = cashPill,
-}, 3)
+}, 2)
 
 local function chip(x: number, width: number, color: Color3): TextLabel
 	local frame = Ui.frame({
@@ -177,13 +177,13 @@ local function chip(x: number, width: number, color: Color3): TextLabel
 		Size = UDim2.fromOffset(width, 28),
 		BackgroundColor3 = color,
 		Parent = cashFrame,
-	}, { Ui.corner(14), Ui.outline(3), Ui.shine() })
+	}, { Ui.corner(14), Ui.outline(2), Ui.shine() })
 	return Ui.label({
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.new(1, -16, 0, 18),
 		Parent = frame,
-	}, 2)
+	}, 1.5)
 end
 local incomeLabel = chip(22, 92, Ui.Colors.Green)
 local petLabel = chip(122, 96, Ui.Colors.Orange)
@@ -211,9 +211,9 @@ local hintFrame = Ui.frame({
 	AnchorPoint = Vector2.new(0.5, 1),
 	Position = UDim2.new(0.5, 0, 1, -84),
 	Size = UDim2.fromOffset(440, 44),
-	BackgroundColor3 = Ui.Colors.Cream,
+	BackgroundColor3 = Ui.Colors.Window,
 	Parent = gui,
-}, { Ui.corner(22), Ui.outline(4), Ui.shine(0.1) })
+}, { Ui.corner(22), Ui.outline(2.5), Ui.shine(0.1) })
 local hintLabel = Ui.text({
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.fromScale(0.5, 0.5),
@@ -325,7 +325,7 @@ function Hud.addButton(name: string, icon: string, color: Color3, onClick: () ->
 		ZIndex = 4,
 		Text = name,
 		Parent = button.face,
-	}, 2.5)
+	}, 1.5)
 	badges[name] = Ui.frame({
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(1, -6, 0, 8),
@@ -334,7 +334,7 @@ function Hud.addButton(name: string, icon: string, color: Color3, onClick: () ->
 		Visible = false,
 		ZIndex = 5,
 		Parent = button.root,
-	}, { Ui.corner(14), Ui.outline(3) })
+	}, { Ui.corner(14), Ui.outline(2) })
 	Ui.label({ Size = UDim2.fromScale(1, 1), ZIndex = 6, Text = "!", Parent = badges[name] }, 2)
 end
 
@@ -378,7 +378,7 @@ end
 
 function Hud.toastTop(): number
 	local scale = Hud.viewportScale()
-	return topOffset(scale) + 86 * scale
+	return topOffset(scale) + 90 * scale
 end
 
 function Hud.step(now: number)
@@ -391,7 +391,7 @@ function Hud.step(now: number)
 	end
 	local top = topOffset(scale)
 	meterFrame.Position = UDim2.new(0.5, 10 * scale, 0, top)
-	moonFrame.Position = UDim2.new(0.5, 10 * scale, 0, top + 48 * scale)
+	moonFrame.Position = UDim2.new(0.5, 10 * scale, 0, top + 52 * scale)
 	hintFrame.Size = UDim2.fromOffset(440 * scale, 44 * scale)
 	hintLabel.Size = UDim2.new(1, -36 * scale, 0, 24 * scale)
 	for _, badge in badges do

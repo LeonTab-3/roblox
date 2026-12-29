@@ -10,7 +10,9 @@ local Profile = require(ReplicatedStorage.Shared.Profile)
 
 local MapBuilder = require(script.MapBuilder)
 local Net = require(script.Net)
+local Attacks = require(script.Services.Attacks)
 local BloodMoon = require(script.Services.BloodMoon)
+local Boosts = require(script.Services.Boosts)
 local Bonk = require(script.Services.Bonk)
 local Carry = require(script.Services.Carry)
 local Codes = require(script.Services.Codes)
@@ -71,6 +73,9 @@ local function sendState(player: Player, session: PlayerData.Session)
 		settings = profile.settings,
 		gift = profile.gift,
 		quests = profile.quests.list,
+		items = profile.items,
+		trails = profile.trails,
+		trail = profile.trail,
 		fusions = Profile.fusions(profile, Carry.stolenFrom(player)),
 	})
 	setStat(player, "Cash", Format.cash(profile.cash))
@@ -94,6 +99,7 @@ local function spawnCharacter(player: Player)
 	end
 	Carry.refresh(player)
 	Bonk.give(player)
+	Boosts.showTrail(player)
 end
 
 local function onJoin(player: Player)
@@ -110,10 +116,11 @@ local function onJoin(player: Player)
 	spawnCharacter(player)
 	Shop.loadPasses(session)
 	local earned = session.offlineEarned
-	if session.passes.doubleCash then
-		-- Offline cash was worked out before the pass was known, so the second half follows here.
-		PlayerData.set(session, Profile.addPending(session.profile, earned))
-		earned *= 2
+	-- Offline cash was worked out before the passes were known, so their share follows here.
+	local extra = math.floor(earned * (PlayerData.multiplier(session) - 1))
+	if extra > 0 then
+		PlayerData.set(session, Profile.addPending(session.profile, extra))
+		earned += extra
 	end
 	if earned >= WELCOME_BACK_MINIMUM then
 		Net.notify(player, `Welcome back! Your dragons made {Format.cash(earned)}.`, "good", "victory")
@@ -197,6 +204,24 @@ actions.code = function(player, session, input)
 	end
 end
 
+actions.buyItem = function(player, session, id)
+	if type(id) == "string" then
+		Boosts.buy(player, session, id)
+	end
+end
+
+actions.useItem = function(player, session, id)
+	if type(id) == "string" then
+		Boosts.use(player, session, id)
+	end
+end
+
+actions.trail = function(player, session, id)
+	if type(id) == "string" then
+		Boosts.trail(player, session, id)
+	end
+end
+
 local function onAction(player: Player, name: any, argument: any)
 	local session = PlayerData.get(player)
 	local handler = if type(name) == "string" then actions[name] else nil
@@ -243,6 +268,11 @@ Eggs.start(map)
 Dragon.start()
 Leaderboard.start(boardLabels)
 BloodMoon.start()
+Shop.onPass = function(player)
+	Carry.refresh(player)
+	Boosts.showTrail(player)
+	Plots.render(player)
+end
 Shop.start()
 PlayerData.bindToClose()
 
@@ -254,6 +284,7 @@ for _, player in Players:GetPlayers() do
 end
 
 every(0, Dragon.step)
+every(0, Attacks.step)
 every(0.2, Plots.step)
 every(0.25, function()
 	for player, session in PlayerData.all() do
@@ -265,6 +296,7 @@ every(0.25, function()
 end)
 every(0.5, Dragon.heatStep)
 every(0.5, respawnStep)
+every(0.5, Boosts.step)
 every(1, Plots.tick)
 every(1, Eggs.step)
 every(1, Daily.step)

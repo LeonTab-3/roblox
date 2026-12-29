@@ -1,13 +1,10 @@
 --!strict
--- What is inside the windows: upgrades, dragon index, rebirth, Robux shop and settings.
+-- What is inside the windows: upgrades, dragon index, rebirth and settings.
 
-local MarketplaceService = game:GetService("MarketplaceService")
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Format = require(ReplicatedStorage.Shared.Format)
-local Monetization = require(ReplicatedStorage.Shared.Monetization)
 local Profile = require(ReplicatedStorage.Shared.Profile)
 
 local DailyPanel = require(script.Parent.DailyPanel)
@@ -15,15 +12,15 @@ local FusionPanel = require(script.Parent.FusionPanel)
 local Hud = require(script.Parent.Hud)
 local Icons = require(script.Parent.Icons)
 local Rows = require(script.Parent.Rows)
+local ShopPanel = require(script.Parent.ShopPanel)
 local Sounds = require(script.Parent.Sounds)
 local Ui = require(script.Parent.Ui)
 local Windows = require(script.Parent.Windows)
 
 local actionRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Action") :: RemoteEvent
-local player = Players.LocalPlayer
 
 local MAX_PIPS = 10
-local INDEX_COLUMNS, INDEX_CARD, INDEX_GAP = 3, Vector2.new(166, 162), 13
+local INDEX_COLUMNS, INDEX_CARD, INDEX_GAP = 3, Vector2.new(186, 162), 14
 local PROGRESS_HEIGHT = 36
 local REBIRTH_LINE, REBIRTH_BUTTON, REBIRTH_GAP = 66, 78, 14
 local UPGRADE_LOOKS: { [string]: { icon: string, color: Color3 } } = {
@@ -32,7 +29,6 @@ local UPGRADE_LOOKS: { [string]: { icon: string, color: Color3 } } = {
 	carry = { icon = "backpack", color = Color3.fromRGB(240, 190, 130) },
 	luck = { icon = "clover", color = Ui.Colors.Green },
 }
-local PASS_ICONS = { doubleCash = "coin", bigBackpack = "backpack" }
 
 local Panels = {}
 
@@ -71,7 +67,7 @@ local function addPips(card: Instance, count: number): { Frame }
 			LayoutOrder = index,
 			Size = UDim2.new(1 / count, -5, 1, 0),
 			Parent = holder,
-		}, { Ui.corner(6), Ui.outline(2) })
+		}, { Ui.corner(6) })
 	end
 	return pips
 end
@@ -120,12 +116,12 @@ local function createIndexCard(parent: Instance, order: number, species: Config.
 	local rarityColor = Config.RarityColors[species.rarity]
 	local card = Ui.frame({
 		LayoutOrder = order,
-		BackgroundColor3 = if known then rarityColor:Lerp(Ui.Colors.White, 0.55) else Ui.Colors.CardShade,
+		BackgroundColor3 = if known then rarityColor:Lerp(Ui.Colors.Card, 0.6) else Ui.Colors.CardShade,
 		Parent = parent,
-	}, { Ui.corner(18), Ui.outline(3.5), Ui.shine(0.12) })
+	}, { Ui.corner(18), Ui.outline(2), Ui.shine(0.12) })
 	Icons.dragon(species, nil, card, {
 		Size = UDim2.new(1, 0, 0, 104),
-		ImageColor3 = if known then Ui.Colors.White else Color3.fromRGB(96, 66, 50),
+		ImageColor3 = if known then Ui.Colors.White else Color3.fromRGB(24, 22, 38),
 	})
 	Ui.label({
 		Position = UDim2.new(0, 6, 0, 100),
@@ -133,7 +129,7 @@ local function createIndexCard(parent: Instance, order: number, species: Config.
 		ZIndex = 2,
 		Text = if known then species.name else "???",
 		Parent = card,
-	}, 2.5)
+	}, 1.5)
 	local pill = Ui.frame({
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 128),
@@ -141,14 +137,14 @@ local function createIndexCard(parent: Instance, order: number, species: Config.
 		BackgroundColor3 = if known then rarityColor else Ui.Colors.Grey,
 		ZIndex = 2,
 		Parent = card,
-	}, { Ui.corner(12), Ui.outline(2.5) })
+	}, { Ui.corner(12), Ui.outline(1.5) })
 	Ui.label({
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.new(1, -12, 0, 17),
 		Text = if known then `{Format.cash(species.income)}/s` else Config.Zones[species.zone].name,
 		Parent = pill,
-	}, 2)
+	}, 1.5)
 	return card
 end
 
@@ -162,7 +158,7 @@ local function buildIndex()
 		Size = UDim2.new(1, 0, 0, PROGRESS_HEIGHT),
 		BackgroundColor3 = Ui.Colors.CardShade,
 		Parent = window.body,
-	}, { Ui.corner(18), Ui.outline(3.5) })
+	}, { Ui.corner(18), Ui.outline(2) })
 	local fill = Ui.frame({
 		Size = UDim2.fromScale(0, 1),
 		BackgroundColor3 = Ui.Colors.Blue,
@@ -222,13 +218,13 @@ local function buildRebirth()
 			Size = UDim2.new(1, 0, 0, REBIRTH_LINE),
 			BackgroundColor3 = Ui.Colors.Card,
 			Parent = window.body,
-		}, { Ui.corner(20), Ui.outline(3.5), Ui.shine(0.08) })
+		}, { Ui.corner(16), Ui.edge() })
 		local tile = Ui.frame({
 			Position = UDim2.fromOffset(9, 8),
 			Size = UDim2.fromOffset(50, 50),
 			BackgroundColor3 = color,
 			Parent = card,
-		}, { Ui.corner(14), Ui.outline(3), Ui.shine(0.2) })
+		}, { Ui.corner(14), Ui.edge(0.72), Ui.shine(0.25) })
 		Icons.add(icon, tile, { Size = UDim2.fromScale(1, 1), ZIndex = 2 })
 		return Ui.text({
 			AnchorPoint = Vector2.new(0, 0.5),
@@ -262,62 +258,6 @@ local function buildRebirth()
 	end
 end
 
--- Robux shop -------------------------------------------------------------------------------
-
-local function sortedOffers(offers: any): { any }
-	local result: { { key: string, offer: any } } = {}
-	for key, offer in offers do
-		if offer.id ~= 0 then
-			table.insert(result, { key = key, offer = offer })
-		end
-	end
-	table.sort(result, function(a: any, b: any)
-		return a.key < b.key
-	end)
-	return result
-end
-
--- Returns false when no offer has an id yet, so the button can stay hidden.
-local function buildShop(): boolean
-	local passes, products = sortedOffers(Monetization.Passes), sortedOffers(Monetization.Products)
-	if #passes + #products == 0 then
-		return false
-	end
-	local window = Windows.create("Shop", "SHOP", "gem", Ui.Colors.Purple)
-	Rows.addList(window.body)
-	Rows.fit(window, #passes + #products)
-	local passRows: { [string]: Rows.Row } = {}
-	for order, entry in passes do
-		local icon = PASS_ICONS[entry.key] or "gem"
-		local row = Rows.create(window.body, order, icon, Ui.Colors.Purple, function()
-			MarketplaceService:PromptGamePassPurchase(player, entry.offer.id)
-		end)
-		row.title.Text = entry.offer.name
-		row.detail.Text = entry.offer.description
-		passRows[entry.key] = row
-	end
-	local productRows = {}
-	for order, entry in products do
-		local row = Rows.create(window.body, 100 + order, "coin", Ui.Colors.Green, function()
-			MarketplaceService:PromptProductPurchase(player, entry.offer.id)
-		end)
-		row.title.Text = entry.offer.name
-		Rows.setButton(row.button, "BUY", Ui.Colors.Green)
-		table.insert(productRows, { row = row, offer = entry.offer })
-	end
-	window.update = function(state)
-		for key, row in passRows do
-			local owned = state.passes[key] == true
-			Rows.setButton(row.button, if owned then "OWNED" else "BUY", if owned then Ui.Colors.Gold else Ui.Colors.Green)
-		end
-		for _, entry in productRows do
-			local amount = math.max(entry.offer.minimum, math.floor(state.income * entry.offer.incomeSeconds))
-			entry.row.detail.Text = "+" .. Format.cash(amount)
-		end
-	end
-	return true
-end
-
 -- Settings ---------------------------------------------------------------------------------
 
 local function buildCodeRow(body: Instance, order: number)
@@ -339,13 +279,13 @@ local function buildCodeRow(body: Instance, order: number)
 		BorderSizePixel = 0,
 		Font = Enum.Font.FredokaOne,
 		TextSize = 20,
-		TextColor3 = Ui.Colors.Ink,
+		TextColor3 = Ui.Colors.Text,
 		PlaceholderText = "Type it here",
-		PlaceholderColor3 = Color3.fromRGB(150, 104, 70),
+		PlaceholderColor3 = Ui.Colors.Muted,
 		Text = "",
 		ClearTextOnFocus = false,
 		Parent = row.card,
-	}, { Ui.corner(12), Ui.outline(2.5) })
+	}, { Ui.corner(12), Ui.outline(1.5) })
 end
 
 local function buildSettings()
@@ -391,6 +331,7 @@ function Panels.start()
 	buildSettings()
 	DailyPanel.build()
 	FusionPanel.build()
+	ShopPanel.build()
 	local function opener(name: string): () -> ()
 		return function()
 			Windows.toggle(name)
@@ -399,12 +340,10 @@ function Panels.start()
 	Hud.addButton("Upgrades", "arrow", Ui.Colors.Green, opener("Upgrades"))
 	Hud.addButton("Index", "book", Ui.Colors.Blue, opener("Index"))
 	Hud.addButton("Rebirth", "flame", Ui.Colors.Pink, opener("Rebirth"))
-	if buildShop() then
-		Hud.addButton("Shop", "gem", Ui.Colors.Purple, opener("Shop"))
-	end
+	Hud.addButton("Shop", "gem", Ui.Colors.Purple, opener("Shop"))
 	Hud.addButton("Daily", "gift", Ui.Colors.Gold, opener("Daily"))
 	Hud.addButton("Fusion", "star", Ui.Colors.Orange, opener("Fusion"))
-	Hud.addSmallButton("Settings", "gear", Ui.Colors.Cream, opener("Settings"))
+	Hud.addSmallButton("Settings", "gear", Ui.Colors.Card, opener("Settings"))
 end
 
 return Panels

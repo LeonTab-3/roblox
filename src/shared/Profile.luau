@@ -3,6 +3,7 @@
 -- modify the one passed in. The server is the only caller that stores the result.
 
 local Config = require(script.Parent.Config)
+local Items = require(script.Parent.Items)
 
 export type Pet = { id: number, species: string, mutation: string?, hatchAt: number? }
 
@@ -22,6 +23,9 @@ export type Profile = {
 	gift: { day: number, streak: number }, -- day of the last claim, days in a row
 	quests: { day: number, list: { Quest } },
 	codes: { [string]: boolean }, -- the ones already used
+	items: { [string]: number }, -- helpers from the shop
+	trails: { [string]: boolean },
+	trail: string, -- the one being worn, or ""
 	lastSeen: number,
 }
 
@@ -58,6 +62,9 @@ function Profile.new(now: number): Profile
 		gift = { day = 0, streak = 0 },
 		quests = { day = 0, list = {} },
 		codes = {},
+		items = {},
+		trails = {},
+		trail = "",
 		lastSeen = now,
 	}
 end
@@ -156,6 +163,9 @@ function Profile.fromSave(raw: any, now: number): Profile
 		gift = cleanGift(raw.gift),
 		quests = cleanQuests(raw.quests),
 		codes = cleanCodes(raw.codes),
+		items = Items.cleanCounts(raw.items),
+		trails = Items.cleanTrails(raw.trails),
+		trail = if type(raw.trail) == "string" and Items.TrailById[raw.trail] then raw.trail else "",
 		cash = cleanNumber(raw.cash, 0, math.huge),
 		pending = cleanNumber(raw.pending, 0, math.huge),
 		rebirths = math.floor(cleanNumber(raw.rebirths, 0, 1000)),
@@ -403,6 +413,20 @@ function Profile.crack(profile: Profile, petId: number, now: number): Profile
 	local pets = table.clone(profile.pets)
 	pets[table.find(pets, pet) :: number] = cracked
 	return with(profile, { pets = pets })
+end
+
+-- Makes every egg ready to hatch. The second result is how many there were.
+function Profile.warmEggs(profile: Profile, now: number): (Profile, number)
+	local pets, warmed = {}, 0
+	for _, pet in profile.pets do
+		local copy: Pet = table.clone(pet)
+		if copy.hatchAt and copy.hatchAt > now then
+			copy.hatchAt = now
+			warmed += 1
+		end
+		table.insert(pets, copy)
+	end
+	return if warmed == 0 then profile else with(profile, { pets = pets }), warmed
 end
 
 -- The mutation a dragon gets when it is fused, or nil when it already has the best one.

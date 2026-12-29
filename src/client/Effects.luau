@@ -12,6 +12,7 @@ local BaseView = require(script.Parent.BaseView)
 local Motion = require(script.Parent.Motion)
 local Rainbow = require(script.Parent.Rainbow)
 local Sounds = require(script.Parent.Sounds)
+local Strikes = require(script.Parent.Strikes)
 local Ui = require(script.Parent.Ui)
 
 local player = Players.LocalPlayer
@@ -128,6 +129,7 @@ local function shakeCamera(phase: string, elapsed: number, now: number)
 		local distance = math.abs(root.Position.Z - Layout.fireFrontZ(elapsed))
 		strength = 0.5 * math.clamp(1 - distance / SHAKE_DISTANCE, 0, 1)
 	end
+	strength = math.max(strength, Strikes.shake() * 0.7)
 	humanoid.CameraOffset = Vector3.new(math.sin(now * 41), math.sin(now * 53), 0) * strength
 end
 
@@ -198,7 +200,7 @@ local function buildSleepText()
 		Size = UDim2.fromScale(1, 0.7),
 		Text = "Z z z",
 		Parent = gui,
-	}, 4)
+	}, 2.5)
 end
 
 function Effects.start()

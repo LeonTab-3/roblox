@@ -54,26 +54,60 @@ function Parts.part(parent: Instance, options: Options): BasePart
 	return part
 end
 
-function Parts.sign(part: BasePart, face: Enum.NormalId, text: string, color: Color3): TextLabel
-	local gui = Instance.new("SurfaceGui")
-	gui.Face = face
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 24
-	gui.LightInfluence = 0
-	gui.Parent = part
+local PANEL = Color3.fromRGB(32, 29, 50)
+local OUTLINE = Color3.fromRGB(14, 12, 26)
+local PIXELS_PER_STUD = 24
+
+local function signLine(parent: Instance, text: string, color: Color3, top: number, height: number): TextLabel
 	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
+	label.Position = UDim2.fromScale(0.05, top)
+	label.Size = UDim2.fromScale(0.9, height)
 	label.BackgroundTransparency = 1
 	label.Font = Enum.Font.FredokaOne
 	label.TextScaled = true
 	label.TextColor3 = color
 	label.Text = text
-	label.Parent = gui
+	label.Parent = parent
 	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 5
-	stroke.Color = Color3.fromRGB(60, 34, 24)
+	stroke.Thickness = 3
+	stroke.Color = OUTLINE
 	stroke.Parent = label
 	return label
+end
+
+-- A dark panel with a frame in the accent colour, matching the windows of the interface.
+function Parts.panel(part: BasePart, face: Enum.NormalId, accent: Color3): Frame
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = face
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = PIXELS_PER_STUD
+	gui.LightInfluence = 0
+	gui.Parent = part
+	local frame = Instance.new("Frame")
+	frame.Name = "Panel"
+	frame.Position = UDim2.fromOffset(8, 8)
+	frame.Size = UDim2.new(1, -16, 1, -16)
+	frame.BackgroundColor3 = PANEL
+	frame.BorderSizePixel = 0
+	frame.Parent = gui
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 22)
+	corner.Parent = frame
+	local edge = Instance.new("UIStroke")
+	edge.Thickness = 6
+	edge.Color = accent
+	edge.Parent = frame
+	return frame
+end
+
+-- The first result is the title. `subtitle` goes on a smaller second line.
+function Parts.sign(part: BasePart, face: Enum.NormalId, text: string, color: Color3, subtitle: string?): TextLabel
+	local frame = Parts.panel(part, face, color)
+	if not subtitle then
+		return signLine(frame, text, color, 0.1, 0.8)
+	end
+	signLine(frame, subtitle, Color3.fromRGB(196, 190, 228), 0.62, 0.28)
+	return signLine(frame, text, color, 0.08, 0.52)
 end
 
 return Parts

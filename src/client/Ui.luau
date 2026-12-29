@@ -1,5 +1,5 @@
 --!strict
--- The interface kit: chunky cartoon buttons, soft cards and outlined text in one style.
+-- The interface kit: dark windows, clean cards with a fine light edge and clear colour accents.
 
 local TweenService = game:GetService("TweenService")
 
@@ -10,18 +10,20 @@ local Ui = {}
 local rgb = Color3.fromRGB
 
 Ui.Colors = {
-	Ink = rgb(74, 42, 30),
-	Cream = rgb(255, 246, 224),
-	Card = rgb(255, 255, 255),
-	CardShade = rgb(240, 220, 186),
-	Gold = rgb(255, 196, 46),
-	Green = rgb(98, 210, 72),
-	Red = rgb(255, 92, 88),
-	Blue = rgb(72, 176, 255),
-	Pink = rgb(255, 112, 178),
-	Purple = rgb(172, 120, 255),
-	Orange = rgb(255, 150, 52),
-	Grey = rgb(186, 176, 168),
+	Ink = rgb(20, 18, 34), -- outlines and shadows
+	Window = rgb(37, 34, 58),
+	Card = rgb(56, 52, 84),
+	CardShade = rgb(29, 26, 46), -- tracks, empty places, input fields
+	Text = rgb(246, 244, 255),
+	Muted = rgb(180, 174, 212),
+	Gold = rgb(255, 190, 48),
+	Green = rgb(70, 196, 92),
+	Red = rgb(240, 76, 84),
+	Blue = rgb(62, 146, 255),
+	Pink = rgb(242, 92, 166),
+	Purple = rgb(142, 98, 255),
+	Orange = rgb(255, 140, 50),
+	Grey = rgb(98, 93, 126),
 	White = Color3.new(1, 1, 1),
 }
 
@@ -33,7 +35,7 @@ export type Button = {
 	color: Color3,
 }
 
-local FACE_DROP = 6
+local FACE_DROP = 4
 local BLACK = Color3.new()
 
 function Ui.make(className: string, properties: { [string]: any }, children: { Instance }?): any
@@ -70,6 +72,16 @@ function Ui.outline(thickness: number, color: Color3?): UIStroke
 	})
 end
 
+-- A fine light line around cards and windows, so they stand out from the dark ground.
+function Ui.edge(transparency: number?): UIStroke
+	return Ui.make("UIStroke", {
+		Thickness = 1.5,
+		Color = Ui.Colors.White,
+		Transparency = transparency or 0.86,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	})
+end
+
 -- Lighter at the top, darker at the bottom: makes flat colours look soft and round.
 function Ui.shine(strength: number?): UIGradient
 	local amount = strength or 0.16
@@ -83,7 +95,7 @@ function Ui.frame(properties: { [string]: any }, children: { Instance }?): Frame
 	return Ui.make("Frame", merged({ BorderSizePixel = 0 }, properties), children)
 end
 
--- White text with a thick dark outline, for anything on colour or over the world.
+-- White text with a dark outline, for anything on colour or over the world.
 function Ui.label(properties: { [string]: any }, strokeThickness: number?): TextLabel
 	local label = Ui.make(
 		"TextLabel",
@@ -95,7 +107,7 @@ function Ui.label(properties: { [string]: any }, strokeThickness: number?): Text
 		}, properties)
 	)
 	Ui.make("UIStroke", {
-		Thickness = strokeThickness or 2.5,
+		Thickness = strokeThickness or 1.5,
 		Color = Ui.Colors.Ink,
 		LineJoinMode = Enum.LineJoinMode.Round,
 		Parent = label,
@@ -103,7 +115,7 @@ function Ui.label(properties: { [string]: any }, strokeThickness: number?): Text
 	return label
 end
 
--- Dark text without outline, for light cards.
+-- Text without outline, for cards.
 function Ui.text(properties: { [string]: any }): TextLabel
 	return Ui.make(
 		"TextLabel",
@@ -111,7 +123,7 @@ function Ui.text(properties: { [string]: any }): TextLabel
 			BackgroundTransparency = 1,
 			Font = Enum.Font.FredokaOne,
 			TextScaled = true,
-			TextColor3 = Ui.Colors.Ink,
+			TextColor3 = Ui.Colors.Text,
 			TextXAlignment = Enum.TextXAlignment.Left,
 		}, properties)
 	)
@@ -157,27 +169,19 @@ function Ui.button(properties: { [string]: any }, color: Color3, text: string?, 
 		Name = "Shadow",
 		Size = UDim2.fromScale(1, 1),
 		Parent = root,
-	}, { Ui.corner(16), Ui.outline(3.5) })
+	}, { Ui.corner(13), Ui.outline(2) })
 	local face = Ui.frame({
 		Name = "Face",
 		Size = UDim2.new(1, 0, 1, -FACE_DROP),
 		ZIndex = 2,
 		Parent = root,
-	}, { Ui.corner(16), Ui.shine() })
-	Ui.frame({
-		Name = "Gloss",
-		Position = UDim2.new(0, 8, 0, 4),
-		Size = UDim2.new(1, -16, 0.26, 0),
-		BackgroundColor3 = Ui.Colors.White,
-		BackgroundTransparency = 0.68,
-		Parent = face,
-	}, { Ui.corner(10) })
+	}, { Ui.corner(13), Ui.shine(0.14), Ui.edge(0.72) })
 	local button: Button = { root = root, face = face, shadow = shadow, label = nil, color = color }
 	if text then
 		button.label = Ui.label({
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.52),
-			Size = UDim2.new(1, -20, 0.62, 0),
+			Size = UDim2.new(1, -20, 0.54, 0),
 			ZIndex = 3,
 			Text = text,
 			Parent = face,

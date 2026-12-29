@@ -11,6 +11,7 @@ local Layout = require(ReplicatedStorage.Shared.Layout)
 
 local Carry = require(script.Parent.Carry)
 local Daily = require(script.Parent.Daily)
+local Danger = require(script.Parent.Danger)
 local Net = require(script.Parent.Parent.Net)
 local PlayerData = require(script.Parent.PlayerData)
 
@@ -35,10 +36,7 @@ local function burn(fromZ: number, toZ: number)
 	for _, player in Players:GetPlayers() do
 		local root = Carry.root(player)
 		if root and Layout.isBurned(root.Position.X, root.Position.Z, fromZ, toZ) then
-			local humanoid = (root.Parent :: Instance):FindFirstChildOfClass("Humanoid") :: Humanoid
-			Carry.dropAll(player)
-			humanoid.Health = 0
-			Net.notify(player, "Toasted! Hide in a green alcove when the dragon stirs.", "bad", "burn")
+			Danger.strike(player, "Toasted! Hide in a green alcove when the dragon stirs.")
 		elseif root and not hasHidden[player] and Layout.isSheltered(root.Position.X, root.Position.Z) then
 			if root.Position.Z >= fromZ and root.Position.Z <= toZ then
 				hasHidden[player] = true
@@ -55,6 +53,10 @@ end
 
 function Dragon.phase(): string
 	return state.phase
+end
+
+function Dragon.meter(): number
+	return state.meter
 end
 
 function Dragon.step(dt: number)

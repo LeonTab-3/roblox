@@ -15,11 +15,13 @@ local Effects = require(script.Effects)
 local Guide = require(script.Guide)
 local HatchShow = require(script.HatchShow)
 local Hud = require(script.Hud)
+local ItemBar = require(script.ItemBar)
 local Juice = require(script.Juice)
 local Motion = require(script.Motion)
 local Panels = require(script.Panels)
 local Rainbow = require(script.Rainbow)
 local Sounds = require(script.Sounds)
+local Strikes = require(script.Strikes)
 local Toasts = require(script.Toasts)
 local Ui = require(script.Ui)
 local Windows = require(script.Windows)
@@ -38,6 +40,8 @@ BaseView.start()
 Effects.start()
 Companions.start()
 Guide.start()
+Strikes.start()
+ItemBar.start()
 
 local latest: any = nil
 local eggsBefore = 0
@@ -46,6 +50,7 @@ local lastShower = 0
 local function refresh()
 	if latest then
 		Hud.update(latest)
+		ItemBar.update(latest)
 		Windows.update(latest)
 	end
 end
@@ -100,8 +105,10 @@ RunService.RenderStepped:Connect(function(dt: number)
 	local phase = (world:GetAttribute("Phase") or "Sleep") :: string
 	local elapsed = now - ((world:GetAttribute("PhaseStart") or now) :: number)
 	Hud.step(now)
+	ItemBar.step(now)
 	Toasts.step()
 	HatchShow.step(dt, now)
+	Strikes.step(now)
 	Effects.step(now, phase, elapsed)
 	Ambience.step(now, phase)
 	BaseView.step(now)

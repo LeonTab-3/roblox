@@ -147,7 +147,7 @@ function Juice.coins(from: Vector3, target: GuiObject, count: number, onLand: ()
 			Size = UDim2.fromOffset(26, 26),
 			BackgroundColor3 = Ui.Colors.Gold,
 			Parent = coinLayer(),
-		}, { Ui.corner(13), Ui.outline(2.5), Ui.shine(0.25) })
+		}, { Ui.corner(13), Ui.outline(1.5), Ui.shine(0.25) })
 		Ui.text({
 			Size = UDim2.fromScale(1, 1),
 			Text = "$",

@@ -80,7 +80,7 @@ local function play(withExtras)
 	local taken, nextGolden, reached = { quests = 0 }, Config.GoldenEggEvery, {}
 	while profile.rebirths < TARGET_REBIRTHS and clock < MAX_SECONDS do
 		local zone = profile.upgrades.suit + 1
-		if zone > bestZone and profile.rebirths == 0 then
+		if zone > bestZone then
 			bestZone = zone
 			reached[Config.Zones[zone].name] = clock
 		end

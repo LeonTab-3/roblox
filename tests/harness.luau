@@ -166,6 +166,7 @@ roblox.implementMethod("Model", "PivotTo", function(model, target)
 		end
 	end
 	model.WorldPivot = target
+	Harness.syncPositions(model)
 end)
 roblox.implementMethod("Instance", "WaitForChild", function(instance, name)
 	local child = instance:FindFirstChild(name)
@@ -208,6 +209,9 @@ roblox.implementMethod("MarketplaceService", "UserOwnsGamePassAsync", function(_
 end)
 roblox.implementMethod("MarketplaceService", "PromptGamePassPurchase", function() end)
 roblox.implementMethod("MarketplaceService", "PromptProductPurchase", function() end)
+roblox.implementMethod("MarketplaceService", "GetProductInfoAsync", function()
+	return { PriceInRobux = 49 }
+end)
 roblox.implementMethod("DataModel", "BindToClose", function(_, callback)
 	Harness.close = callback
 end)
@@ -374,6 +378,7 @@ end
 
 function Harness.moveTo(player, x, z)
 	player.Character.HumanoidRootPart.CFrame = CFrame.new(x, 3, z)
+	player.Character.WorldPivot = CFrame.new(x, 3, z)
 	Harness.syncPositions(player.Character)
 end
 

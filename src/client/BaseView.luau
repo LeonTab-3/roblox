@@ -117,7 +117,7 @@ local function setUpHatchBar(label: TextLabel)
 		Size = UDim2.fromScale(0.8, 0.27),
 		BackgroundColor3 = Ui.Colors.Ink,
 		Parent = label.Parent,
-	}, { Ui.corner(8), Ui.outline(2.5) })
+	}, { Ui.corner(8), Ui.outline(1.5) })
 	local fill = Ui.frame({
 		Size = UDim2.fromScale(0, 1),
 		BackgroundColor3 = Ui.Colors.Gold,
@@ -176,7 +176,7 @@ function BaseView.start()
 		TextColor3 = Ui.Colors.Gold,
 		Text = "🏠 YOUR BASE",
 		Parent = marker,
-	}, 3)
+	}, 2)
 	local map = Workspace:WaitForChild("Map")
 	for _, descendant in map:GetDescendants() do
 		onAdded(descendant)

@@ -29,7 +29,7 @@ local function createDay(parent: Instance, day: number): Day
 		Size = UDim2.fromOffset(DAY_WIDTH, 84),
 		BackgroundColor3 = Ui.Colors.CardShade,
 		Parent = parent,
-	}, { Ui.corner(14), Ui.outline(3), Ui.shine(0.12) })
+	}, { Ui.corner(14), Ui.outline(2), Ui.shine(0.12) })
 	Icons.add(if day == #Config.Gifts then "gift" else "coin", tile, {
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 18),
@@ -48,7 +48,7 @@ local function createDay(parent: Instance, day: number): Day
 		Size = UDim2.new(1, -6, 0, 18),
 		ZIndex = 3,
 		Parent = tile,
-	}, 2)
+	}, 1.5)
 	return { tile = tile, amount = amount }
 end
 
@@ -59,7 +59,7 @@ local function buildGiftCard(body: Instance): (any) -> ()
 		Size = UDim2.new(1, 0, 0, GIFT_HEIGHT),
 		BackgroundColor3 = Ui.Colors.Card,
 		Parent = body,
-	}, { Ui.corner(20), Ui.outline(3.5), Ui.shine(0.08) })
+	}, { Ui.corner(16), Ui.edge() })
 	local title = Ui.text({
 		Position = UDim2.fromOffset(16, 16),
 		Size = UDim2.new(1, -190, 0, 28),
@@ -115,7 +115,7 @@ local function createQuestRow(body: Instance, order: number, quest: any): QuestR
 		Size = UDim2.new(1, -262, 0, 20),
 		BackgroundColor3 = Ui.Colors.CardShade,
 		Parent = row.card,
-	}, { Ui.corner(10), Ui.outline(2.5) })
+	}, { Ui.corner(10), Ui.outline(1.5) })
 	local fill = Ui.frame({
 		BackgroundColor3 = Ui.Colors.Green,
 		Parent = track,

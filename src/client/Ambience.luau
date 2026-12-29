@@ -18,7 +18,7 @@ local world = ReplicatedStorage:WaitForChild("WorldState")
 
 local rgb = Color3.fromRGB
 local LAVA_ZONE = 5
-local DAY = { clock = Lighting.ClockTime, ambient = Lighting.OutdoorAmbient, tint = rgb(255, 255, 255) }
+local DAY = { clock = Lighting.ClockTime, ambient = Lighting.OutdoorAmbient }
 local BLOOD_MOON = { clock = 20.5, ambient = rgb(190, 90, 110), tint = rgb(255, 196, 200) }
 local FIRE_TINT = rgb(255, 206, 170)
 local MOOD_SPEED = 0.04
@@ -31,7 +31,25 @@ local ZONE_LOOKS = {
 	{ color = rgb(170, 220, 255), rise = 0.5 },
 	{ color = rgb(255, 250, 230), rise = -0.6 },
 	{ color = rgb(255, 130, 50), rise = 3 },
+	{ color = rgb(255, 255, 255), rise = -2.4 },
+	{ color = rgb(150, 220, 255), rise = -4 },
+	{ color = rgb(214, 110, 255), rise = 1.6 },
 	{ color = rgb(255, 220, 90), rise = 1 },
+}
+
+-- Air of each place: the colour things fade into, how thick it is and a tint over the picture.
+type Air = { fog: Color3, density: number, tint: Color3 }
+local HUB_AIR: Air = { fog = rgb(199, 227, 255), density = 0.24, tint = rgb(255, 255, 255) }
+local ZONE_AIR: { Air } = {
+	{ fog = rgb(255, 226, 180), density = 0.27, tint = rgb(255, 250, 238) },
+	{ fog = rgb(180, 240, 170), density = 0.32, tint = rgb(240, 255, 238) },
+	{ fog = rgb(180, 190, 255), density = 0.33, tint = rgb(238, 240, 255) },
+	{ fog = rgb(236, 220, 190), density = 0.35, tint = rgb(255, 248, 232) },
+	{ fog = rgb(255, 130, 80), density = 0.38, tint = rgb(255, 232, 216) },
+	{ fog = rgb(214, 238, 255), density = 0.42, tint = rgb(228, 243, 255) },
+	{ fog = rgb(110, 120, 170), density = 0.42, tint = rgb(222, 226, 250) },
+	{ fog = rgb(110, 60, 170), density = 0.42, tint = rgb(240, 222, 255) },
+	{ fog = rgb(255, 206, 110), density = 0.34, tint = rgb(255, 244, 218) },
 }
 
 local Ambience = {}
@@ -40,9 +58,12 @@ local cloud: Part
 local specks: ParticleEmitter
 local mood = Lighting:WaitForChild("Mood") :: ColorCorrectionEffect
 local currentZone: number? = -1
+local air: Air = HUB_AIR
+local atmosphere = Lighting:WaitForChild("Atmosphere") :: Atmosphere
 
 local function applyZone(zone: number?)
 	local look = if zone then ZONE_LOOKS[zone] else HUB_LOOK
+	air = if zone then ZONE_AIR[zone] else HUB_AIR
 	specks.Color = ColorSequence.new(look.color)
 	specks.Acceleration = Vector3.new(0, look.rise, 0)
 	if zone then
@@ -67,7 +88,10 @@ local function updateLight(now: number, phase: string)
 	local goal = if isBloodMoon then BLOOD_MOON else DAY
 	Lighting.ClockTime += (goal.clock - Lighting.ClockTime) * MOOD_SPEED
 	Lighting.OutdoorAmbient = Lighting.OutdoorAmbient:Lerp(goal.ambient, MOOD_SPEED)
-	mood.TintColor = mood.TintColor:Lerp(if phase == "Fire" then FIRE_TINT else goal.tint, MOOD_SPEED)
+	local tint = if phase == "Fire" then FIRE_TINT elseif isBloodMoon then BLOOD_MOON.tint else air.tint
+	mood.TintColor = mood.TintColor:Lerp(tint, MOOD_SPEED)
+	atmosphere.Color = atmosphere.Color:Lerp(air.fog, MOOD_SPEED)
+	atmosphere.Density += (air.density - atmosphere.Density) * MOOD_SPEED
 end
 
 function Ambience.start()

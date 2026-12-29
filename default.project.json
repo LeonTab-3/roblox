@@ -48,6 +48,8 @@
         "ClockTime": 14.4,
         "GeographicLatitude": 28,
         "GlobalShadows": true,
+        "Technology": "Future",
+        "ShadowSoftness": 0.25,
         "FogEnd": 100000
       },
       "Atmosphere": {

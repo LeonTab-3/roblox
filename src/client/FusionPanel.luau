@@ -65,14 +65,14 @@ local function buildLadder(body: Instance)
 			Size = UDim2.new(1 / count, if step < count then -LADDER_GAP else 0, 1, 0),
 			BackgroundColor3 = mutation.color or Ui.Colors.Card,
 			Parent = ladder,
-		}, { Ui.corner(18), Ui.outline(3.5), Ui.shine(0.2) })
+		}, { Ui.corner(18), Ui.outline(2), Ui.shine(0.2) })
 		for row, text in { mutation.name, `{mutation.multiplier}x cash` } do
 			Ui.label({
 				Position = UDim2.new(0, 6, 0, if row == 1 then 6 else 31),
 				Size = UDim2.new(1, -12, 0, if row == 1 then 24 else 18),
 				Text = text,
 				Parent = pill,
-			}, 2.5)
+			}, 1.5)
 		end
 	end
 end

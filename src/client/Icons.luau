@@ -41,6 +41,58 @@ local function at(x: number, y: number, z: number, roll: number?): CFrame
 end
 
 local BUILDERS: { [string]: (Model) -> () } = {
+	chest = function(m)
+		add(m, "box", Vector3.new(4.2, 1.9, 2.6), at(0, -0.9, 0), rgb(168, 98, 52))
+		add(m, "box", Vector3.new(4, 0.9, 2.4), at(0, 0.2, 0), GOLD)
+		for index = -1, 1 do
+			add(m, "ball", Vector3.new(1.5, 1.2, 1.5), at(index * 1.1, 0.7, -0.4), if index == 0 then GOLD else DARK_GOLD)
+		end
+		add(m, "box", Vector3.new(4.3, 1.3, 0.8), CFrame.new(0, 1.7, 1.2) * CFrame.Angles(0.5, 0, 0), rgb(190, 116, 62))
+		for _, side in { -1, 1 } do
+			add(m, "box", Vector3.new(0.5, 2, 2.75), at(side * 1.6, -0.9, 0), DARK_GOLD)
+		end
+		add(m, "box", Vector3.new(0.9, 0.9, 0.3), at(0, -0.5, -1.4), rgb(255, 232, 130))
+	end,
+	potion = function(m)
+		add(m, "ball", Vector3.new(3.4, 3.2, 3), at(0, -0.6, 0), rgb(120, 214, 255))
+		add(m, "ball", Vector3.new(2.7, 1.9, 2.8), at(0, -1, -0.3), rgb(40, 130, 255))
+		add(m, "box", Vector3.new(1.2, 1.3, 1.2), at(0, 1.2, 0), rgb(190, 236, 255))
+		add(m, "box", Vector3.new(1.7, 0.4, 1.7), at(0, 1.7, 0), WHITE)
+		add(m, "box", Vector3.new(1, 0.7, 1), at(0, 2.1, 0), rgb(176, 112, 62))
+		add(m, "ball", Vector3.new(0.7, 1.1, 0.3), at(0.9, -0.1, -1.4, 0.4), WHITE)
+	end,
+	feather = function(m)
+		add(m, "box", Vector3.new(0.24, 4.6, 0.24), at(0, -0.2, 0, -0.5), rgb(236, 226, 200))
+		for index = 0, 5 do
+			local along = CFrame.new(0, -0.2, 0) * CFrame.Angles(0, 0, -0.5) * CFrame.new(0, index * 0.62 - 0.9, 0)
+			local width = 1.7 - math.abs(index - 2) * 0.24
+			local color = WHITE:Lerp(rgb(120, 230, 150), index / 6)
+			add(m, "ball", Vector3.new(width, 0.9, 0.4), along * CFrame.new(width * 0.42, 0, 0) * CFrame.Angles(0, 0, 0.6), color)
+			add(m, "ball", Vector3.new(width, 0.9, 0.4), along * CFrame.new(-width * 0.42, 0, 0) * CFrame.Angles(0, 0, -0.6), color)
+		end
+	end,
+	crown = function(m)
+		add(m, "box", Vector3.new(3.8, 1.1, 0.9), at(0, -1.1, 0), GOLD)
+		add(m, "box", Vector3.new(3.9, 0.4, 1), at(0, -1.6, 0), DARK_GOLD)
+		for index = -1, 1 do
+			local height = if index == 0 then 2.4 else 1.9
+			add(m, "box", Vector3.new(1, height, 0.8), at(index * 1.4, height / 2 - 0.8, 0), GOLD)
+			local gem = if index == 0 then rgb(255, 80, 110) else rgb(90, 190, 255)
+			add(m, "ball", Vector3.new(0.9, 0.9, 0.9), at(index * 1.4, height - 0.5, 0), gem)
+		end
+		add(m, "ball", Vector3.new(0.7, 0.7, 0.4), at(0, -1.05, -0.45), rgb(255, 80, 110))
+	end,
+	magnet = function(m)
+		for index = 0, 6 do
+			local angle = math.pi * index / 6
+			local spot = CFrame.new(math.cos(angle) * 1.35, 0.3 + math.sin(angle) * 1.35, 0) * CFrame.Angles(0, 0, angle)
+			add(m, "box", Vector3.new(1.1, 0.95, 1), spot, rgb(240, 70, 80))
+		end
+		for _, side in { -1, 1 } do
+			add(m, "box", Vector3.new(1.1, 1.4, 1), at(side * 1.35, -0.6, 0), rgb(240, 70, 80))
+			add(m, "box", Vector3.new(1.15, 0.8, 1.05), at(side * 1.35, -1.6, 0), rgb(236, 240, 248))
+		end
+	end,
 	coin = function(m)
 		add(m, "disc", Vector3.new(4, 4, 0.6), at(0, 0, 0), DARK_GOLD)
 		add(m, "disc", Vector3.new(3.2, 3.2, 0.7), at(0, 0, -0.05), GOLD)
@@ -203,6 +255,12 @@ local function viewport(model: Model, parent: Instance, camera: CFrame, properti
 	frame.CurrentCamera = eye
 	frame.Parent = parent
 	return frame
+end
+
+-- A speaker that is crossed out.
+BUILDERS.hush = function(m)
+	BUILDERS.speaker(m)
+	add(m, "box", Vector3.new(0.6, 5, 0.5), at(0, 0, -1.6, 0.785), rgb(240, 70, 80))
 end
 
 function Icons.add(name: string, parent: Instance, properties: { [string]: any }): ViewportFrame

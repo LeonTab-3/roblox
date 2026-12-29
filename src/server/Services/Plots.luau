@@ -30,6 +30,8 @@ type Plot = {
 	shieldReadyAt: number,
 }
 
+local FASTEST_BOOSTS = 1.7 -- potion and pass together, also when the potion ended on the way
+
 local Plots = {}
 
 local plots: { Plot } = {}
@@ -150,7 +152,8 @@ function Plots.render(player: Player)
 		end
 	end
 	PlotBuilder.setSlots(plot.view, Profile.slots(session.profile))
-	PlotBuilder.setOwner(plot.view, player.DisplayName, session.profile.rebirths)
+	local crown = if session.passes.vip then "👑 " else ""
+	PlotBuilder.setOwner(plot.view, crown .. player.DisplayName, session.profile.rebirths)
 	player:SetAttribute("Companion", companionOf(session.profile))
 end
 
@@ -296,7 +299,7 @@ end
 -- A teleporter has to stand in their base until the walk would have been over, so stealing by
 -- exploit is never faster than running. Honest players are always past this point already.
 local function hasWalkedHome(session: PlayerData.Session, position: Vector3, load: any): boolean
-	local speed = Profile.walkSpeed(session.profile, 0, false)
+	local speed = Profile.walkSpeed(session.profile, 0, false) * FASTEST_BOOSTS
 	return Layout.isReachable(load.from, { x = position.X, z = position.Z }, os.clock() - load.startedAt, speed)
 end
 
@@ -310,6 +313,15 @@ local function haveAllWalkedHome(session: PlayerData.Session, position: Vector3,
 end
 
 -- Position checks for everyone's own base, a few times per second.
+local function collectCash(player: Player, session: PlayerData.Session)
+	local profile, amount = Profile.collect(session.profile)
+	if amount > 0 then
+		PlayerData.set(session, profile)
+		player:SetAttribute("LastCollect", amount)
+		player:SetAttribute("Collects", (player:GetAttribute("Collects") or 0) :: number + 1)
+	end
+end
+
 function Plots.step()
 	for player, plot in plotByPlayer do
 		local session, root = PlayerData.get(player), Carry.root(player)
@@ -332,12 +344,7 @@ function Plots.step()
 			deliverEggs(player, session)
 		end
 		if isNear(position, index, Layout.CollectPad) then
-			local profile, amount = Profile.collect(session.profile)
-			if amount > 0 then
-				PlayerData.set(session, profile)
-				player:SetAttribute("LastCollect", amount)
-				player:SetAttribute("Collects", (player:GetAttribute("Collects") or 0) :: number + 1)
-			end
+			collectCash(player, session)
 		elseif isNear(position, index, Layout.ShieldPad) then
 			raiseShield(player, plot)
 		end
@@ -383,6 +390,9 @@ function Plots.tick(dt: number)
 			return random:NextNumber()
 		end)
 		PlayerData.set(session, Profile.accrue(profile, dt, PlayerData.multiplier(session)))
+		if session.passes.autoCollect then
+			PlayerData.set(session, (Profile.collect(session.profile)))
+		end
 		for _, pet in hatched do
 			announceHatch(player, pet, not known[pet.species])
 			Daily.track(player, "hatch", 1)
