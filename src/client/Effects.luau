@@ -99,7 +99,7 @@ local function updateDragon(phase: string, now: number)
 		end
 	end
 	local breath = math.sin(now * 1.4) * 0.4
-	local drop = if phase == "Fire" then -3.5 elseif phase == "Stir" then -1.5 else breath
+	local drop = if phase == "Fire" then -1.4 elseif phase == "Stir" then -0.8 else breath
 	jaw.CFrame = jaw.CFrame:Lerp(jawRest * CFrame.new(0, drop, 0), 0.15)
 end
 
