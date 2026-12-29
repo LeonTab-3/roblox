@@ -19,6 +19,7 @@ export type Session = {
 	player: Player,
 	profile: Profile.Profile,
 	passes: { [string]: boolean },
+	friends: number, -- how many of them are on this server
 	offlineEarned: number,
 	dirty: boolean,
 	saving: boolean,
@@ -158,6 +159,7 @@ function PlayerData.load(player: Player): Session?
 		player = player,
 		profile = profile,
 		passes = {},
+		friends = 0,
 		offlineEarned = offline,
 		dirty = true,
 		saving = false,
@@ -214,7 +216,7 @@ function PlayerData.autosave()
 end
 
 function PlayerData.multiplier(session: Session): number
-	return if session.passes.doubleCash then 2 else 1
+	return (if session.passes.doubleCash then 2 else 1) * Profile.friendMultiplier(session.friends)
 end
 
 function PlayerData.carryCapacity(session: Session): number

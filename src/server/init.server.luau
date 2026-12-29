@@ -17,6 +17,7 @@ local Codes = require(script.Services.Codes)
 local Daily = require(script.Services.Daily)
 local Dragon = require(script.Services.Dragon)
 local Eggs = require(script.Services.Eggs)
+local Friends = require(script.Services.Friends)
 local GoldenEgg = require(script.Services.GoldenEgg)
 local Leaderboard = require(script.Services.Leaderboard)
 local PlayerData = require(script.Services.PlayerData)
@@ -117,6 +118,7 @@ local function onJoin(player: Player)
 	if earned >= WELCOME_BACK_MINIMUM then
 		Net.notify(player, `Welcome back! Your dragons made {Format.cash(earned)}.`, "good", "victory")
 	end
+	Friends.join(player)
 end
 
 local function onLeave(player: Player)
@@ -124,6 +126,7 @@ local function onLeave(player: Player)
 	Plots.free(player)
 	Bonk.forget(player)
 	Leaderboard.forget(player)
+	Friends.forget(player)
 	deadSince[player] = nil
 	actionBudget[player] = nil
 	PlayerData.release(player)

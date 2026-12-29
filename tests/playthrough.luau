@@ -260,6 +260,7 @@ test("a delivered egg hatches, earns and pays out on the pad", function()
 end)
 
 test("a golden egg appears for everyone and hatches golden", function()
+	Harness.idle(Config.GoldenEggEvery - Config.GoldenEggEvery % 60)
 	local golden
 	assert(Harness.advanceUntil(Config.GoldenEggEvery + 5, function()
 		for _, nest in Eggs.nests() do
@@ -321,7 +322,7 @@ end)
 
 test("the leaderboard shows the best earners", function()
 	Harness.stores.TopIncome_v1["99"] = 5000
-	advance(121)
+	Harness.idle(121)
 	local labels = game.Workspace.Map:FindFirstChild("Leaderboard", true)
 	local first = labels:FindFirstChild("Place1", true).Text
 	local second = labels:FindFirstChild("Place2", true).Text
@@ -431,6 +432,20 @@ test("grabbing from far away is ignored", function()
 	Harness.moveTo(alice, 0, 20)
 	press(nest.model:FindFirstChild("ProximityPrompt", true), alice)
 	equal(alice:GetAttribute("EggsCarried"), 0)
+end)
+
+test("a friend on the server raises the income until they leave", function()
+	local alone = PlayerData.multiplier(PlayerData.get(alice))
+	local carol = Harness.newPlayer(3, "Carol")
+	Harness.friends["1-3"] = true
+	Harness.join(carol)
+	advance(1)
+	equal(PlayerData.multiplier(PlayerData.get(alice)), alone * (1 + Config.FriendBonus))
+	equal(PlayerData.get(carol).friends, 1)
+	assert(sawNotice("Your friend Carol"))
+	Harness.leave(carol)
+	advance(1)
+	equal(PlayerData.multiplier(PlayerData.get(alice)), alone)
 end)
 
 test("fire burns the open canyon but not shelters or the hub", function()
@@ -546,7 +561,7 @@ test("a thief who teleports has to wait, one who hides loses the dragon", functi
 	Harness.moveTo(alice, 0, 600)
 	advance(0.3)
 	equal(alice:GetAttribute("IsThief"), true)
-	advance(Config.TheftSeconds + 1)
+	Harness.idle(Config.TheftSeconds + 1)
 	equal(alice:GetAttribute("IsThief"), false)
 	equal(#profileOf(bob).pets, 3)
 	local theft = { from = { x = 0, z = 0 }, to = { x = 200, z = 0 } }
@@ -561,7 +576,7 @@ test("a shield blocks thieves", function()
 	equal(alice:GetAttribute("IsThief"), false)
 	assert(sawNotice("This base is shielded"))
 	goHome(bob, { x = 0, z = -13 })
-	advance(Config.ShieldSeconds + 1)
+	Harness.idle(Config.ShieldSeconds + 1)
 	stealFirst(alice, bob)
 	equal(alice:GetAttribute("IsThief"), true)
 end)
@@ -588,7 +603,7 @@ test("progress survives leaving and dragons work offline", function()
 	give(alice, "magmaw")
 	local before = profileOf(alice)
 	Harness.leave(alice)
-	advance(600)
+	Harness.idle(600)
 	alice = Harness.newPlayer(1, "Alice")
 	Harness.localPlayer = nil
 	Harness.join(alice)

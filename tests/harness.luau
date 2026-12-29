@@ -24,6 +24,8 @@ local now = 0
 local EPOCH = 1_800_000_000
 local FRAME = 1 / 30
 local FRAMES_PER_RENDER = 3 -- drawing less often than thinking keeps the tests quick
+local FRAMES_PER_RENDER_IDLE = 30
+local framesPerRender = FRAMES_PER_RENDER
 local waiting = {}
 
 -- Signals and per-instance extras -------------------------------------------------------------
@@ -303,6 +305,11 @@ roblox.implementMethod("Players", "GetPlayerByUserId", function(_, userId)
 	end
 	return nil
 end)
+Harness.friends = {} -- "1-2" = true
+roblox.implementMethod("Player", "IsFriendsWithAsync", function(player, userId)
+	local low, high = math.min(player.UserId, userId), math.max(player.UserId, userId)
+	return Harness.friends[`{low}-{high}`] == true
+end)
 roblox.implementMethod("Players", "GetNameFromUserIdAsync", function(_, userId)
 	return "User" .. userId
 end)
@@ -532,12 +539,19 @@ function Harness.advance(seconds)
 		end
 		Harness.signal(game:GetService("RunService"), "Heartbeat"):Fire(FRAME)
 		frames += 1
-		if Harness.localPlayer and frames % FRAMES_PER_RENDER == 0 then
+		if Harness.localPlayer and frames % framesPerRender == 0 then
 			pumpDescendants()
 			pumpAttributes()
-			Harness.signal(game:GetService("RunService"), "RenderStepped"):Fire(FRAME * FRAMES_PER_RENDER)
+			Harness.signal(game:GetService("RunService"), "RenderStepped"):Fire(FRAME * framesPerRender)
 		end
 	end
+end
+
+-- For long waits: the game thinks as often as always, only the screen is drawn less often.
+function Harness.idle(seconds)
+	framesPerRender = FRAMES_PER_RENDER_IDLE
+	Harness.advance(seconds)
+	framesPerRender = FRAMES_PER_RENDER
 end
 
 function Harness.advanceUntil(limit, condition)

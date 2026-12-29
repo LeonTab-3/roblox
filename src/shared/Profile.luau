@@ -450,4 +450,8 @@ function Profile.recordReceipt(profile: Profile, receiptId: string): Profile
 	return with(profile, { receipts = receipts })
 end
 
+function Profile.friendMultiplier(friends: number): number
+	return 1 + math.min(Config.MaxFriendBonus, friends * Config.FriendBonus)
+end
+
 return Profile

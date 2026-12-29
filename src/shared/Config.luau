@@ -190,6 +190,10 @@ Config.BloodMoonEvery = 600
 Config.BloodMoonDuration = 90
 Config.BloodMoonLuck = 5
 
+-- Extra income for every friend on the same server.
+Config.FriendBonus = 0.1
+Config.MaxFriendBonus = 0.5
+
 -- A golden egg shows up somewhere in the canyon. Whoever brings it home gets a golden dragon.
 Config.GoldenEggEvery = 240
 Config.GoldenEggMutation = "golden"
