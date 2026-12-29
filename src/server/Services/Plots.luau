@@ -210,11 +210,8 @@ local function whyNotStealable(thief: Player, victim: Player, petId: number): st
 end
 
 function Plots.steal(thief: Player, victim: Player, petId: number)
-	local root, shown = Carry.root(thief), nil
-	local plot = plotByPlayer[victim]
-	if plot then
-		shown = plot.shown[petId]
-	end
+	local root, plot = Carry.root(thief), plotByPlayer[victim]
+	local shown: Shown? = if plot then plot.shown[petId] else nil
 	if thief == victim or not PlayerData.get(thief) or not plot or not root or not shown then
 		return
 	end

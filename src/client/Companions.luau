@@ -9,6 +9,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Models = require(ReplicatedStorage.Shared.Models)
 
 local Motion = require(script.Parent.Motion)
+local Rainbow = require(script.Parent.Rainbow)
 local Ui = require(script.Parent.Ui)
 
 local SIZE = 0.62
@@ -28,6 +29,7 @@ local folder: Folder = Ui.make("Folder", { Name = "Companions", Parent = Workspa
 local function remove(player: Player)
 	local companion = companions[player]
 	if companion then
+		Rainbow.remove(companion.model)
 		companion.model:Destroy()
 		companions[player] = nil
 	end
@@ -41,6 +43,7 @@ local function create(key: string, at: Vector3): Companion?
 	end
 	local model = Models.dragonling(species, if parts[2] ~= "" then parts[2] else nil, SIZE)
 	model.Parent = folder
+	Rainbow.add(model)
 	return { key = key, model = model, rig = Motion.rig(model), position = at, facing = CFrame.new() }
 end
 

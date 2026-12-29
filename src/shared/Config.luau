@@ -42,7 +42,7 @@ Config.RarityColors = {
 	Legendary = Color3.fromRGB(255, 190, 50),
 	Mythic = Color3.fromRGB(255, 80, 110),
 	Secret = Color3.fromRGB(255, 255, 255),
-}
+} :: { [string]: Color3 }
 
 local function species(
 	id: string,

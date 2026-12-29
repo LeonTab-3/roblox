@@ -18,6 +18,7 @@ local Hud = require(script.Hud)
 local Juice = require(script.Juice)
 local Motion = require(script.Motion)
 local Panels = require(script.Panels)
+local Rainbow = require(script.Rainbow)
 local Sounds = require(script.Sounds)
 local Toasts = require(script.Toasts)
 local Ui = require(script.Ui)
@@ -49,7 +50,11 @@ local function refresh()
 	end
 end
 
-remotes:WaitForChild("State").OnClientEvent:Connect(function(state)
+local function waitForRemote(name: string): RemoteEvent
+	return remotes:WaitForChild(name) :: RemoteEvent
+end
+
+waitForRemote("State").OnClientEvent:Connect(function(state)
 	if not latest then
 		for group, enabled in state.settings do
 			Sounds.setEnabled(group, enabled)
@@ -58,8 +63,8 @@ remotes:WaitForChild("State").OnClientEvent:Connect(function(state)
 	latest = state
 	refresh()
 end)
-remotes:WaitForChild("Notice").OnClientEvent:Connect(Toasts.show)
-remotes:WaitForChild("Hatch").OnClientEvent:Connect(HatchShow.add)
+waitForRemote("Notice").OnClientEvent:Connect(Toasts.show)
+waitForRemote("Hatch").OnClientEvent:Connect(HatchShow.add)
 
 for _, attribute in { "EggsCarried", "IsThief", "Overheating" } do
 	player:GetAttributeChangedSignal(attribute):Connect(refresh)
@@ -103,5 +108,6 @@ RunService.RenderStepped:Connect(function(dt: number)
 	Companions.step(dt, now)
 	Guide.step(now, phase, elapsed, latest)
 	Motion.flush()
+	Rainbow.step(now)
 	Sounds.step(dt)
 end)

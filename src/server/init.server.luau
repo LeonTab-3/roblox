@@ -34,9 +34,8 @@ local actionBudget: { [Player]: number } = {}
 local spawning: { [Player]: boolean } = {}
 
 local function setStat(player: Player, name: string, value: string)
-	local folder = player:FindFirstChild("leaderstats")
-	if not folder then
-		folder = Instance.new("Folder")
+	local folder: Instance = player:FindFirstChild("leaderstats") or Instance.new("Folder")
+	if not folder.Parent then
 		folder.Name = "leaderstats"
 		folder.Parent = player
 	end
@@ -173,11 +172,12 @@ actions.setting = function(_, session, change)
 end
 
 actions.fuse = function(player, session, choice)
-	if type(choice) ~= "table" or type(choice.species) ~= "string" then
+	if type(choice) ~= "table" then
 		return
 	end
-	if choice.mutation == nil or type(choice.mutation) == "string" then
-		Plots.fuse(player, session, choice.species, choice.mutation)
+	local species, mutation = (choice :: any).species, (choice :: any).mutation
+	if type(species) == "string" and (mutation == nil or type(mutation) == "string") then
+		Plots.fuse(player, session, species, mutation)
 	end
 end
 

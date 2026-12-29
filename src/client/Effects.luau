@@ -10,6 +10,7 @@ local Layout = require(ReplicatedStorage.Shared.Layout)
 
 local BaseView = require(script.Parent.BaseView)
 local Motion = require(script.Parent.Motion)
+local Rainbow = require(script.Parent.Rainbow)
 local Sounds = require(script.Parent.Sounds)
 local Ui = require(script.Parent.Ui)
 
@@ -20,7 +21,7 @@ local TAP_PART = "Anchor" -- holds the label and catches taps, so it must not mo
 local SHAKE_DISTANCE = 300
 local WIGGLE_SECONDS = 0.45
 local APPEAR_SECONDS = 0.4
-local EYE_LOOKS = {
+local EYE_LOOKS: { [string]: { height: number, color: Color3, throat: number } } = {
 	Sleep = { height = 0.8, color = Color3.fromRGB(120, 84, 30), throat = 1 },
 	Stir = { height = 3.4, color = Color3.fromRGB(255, 200, 60), throat = 0.5 },
 	Fire = { height = 5.5, color = Color3.fromRGB(255, 40, 20), throat = 0 },
@@ -143,6 +144,7 @@ local function trackPets()
 	map.DescendantAdded:Connect(track)
 	map.DescendantRemoving:Connect(function(instance)
 		pets[instance :: any] = nil
+		Rainbow.remove(instance :: any)
 	end)
 end
 
@@ -170,7 +172,10 @@ local function animatePets(now: number)
 	for model, pet in pets do
 		local position = pet.base.Position
 		if (position - eye).Magnitude < BOB_DISTANCE then
-			-- Not when it was added: its parts may still have been on their way then.
+			-- Set up late: when it was added, its parts may still have been on their way.
+			if not pet.rig then
+				Rainbow.add(model)
+			end
 			local rig = pet.rig or Motion.rig(model, TAP_PART)
 			pet.rig = rig
 			local rise = math.clamp((clock - pet.appearedAt) / APPEAR_SECONDS, 0, 1)

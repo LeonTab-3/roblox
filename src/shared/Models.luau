@@ -191,9 +191,10 @@ function Models.dragonling(species: Config.Species, mutationId: string?, size: n
 	local body: Look = { color = species.color }
 	if mutation and mutation.color then
 		local material = if mutation.id == "golden" then Enum.Material.Metal else Enum.Material.Neon
-		body = { color = species.color:Lerp(mutation.color, 0.75), material = material }
+		body = { color = species.color:Lerp(mutation.color, 0.75), material = material } :: Look
 	end
 	local accent: Look = { color = species.accent }
+	model:SetAttribute("Mutation", mutationId)
 
 	blob(model, "Body", Vector3.new(2.1, 2.1, 2.3) * s, CFrame.new(0, 1.2 * s, 0.1 * s), body)
 	blob(model, "Belly", Vector3.new(1.5, 1.6, 1) * s, CFrame.new(0, 1.15 * s, -0.75 * s), accent)

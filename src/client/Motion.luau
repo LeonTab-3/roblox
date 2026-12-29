@@ -16,8 +16,10 @@ function Motion.rig(model: Model, except: string?): Rig
 	local rig: Rig = { parts = {}, offsets = {} }
 	for _, child in model:GetDescendants() do
 		if child:IsA("BasePart") and child.Name ~= except then
-			table.insert(rig.parts, child)
-			table.insert(rig.offsets, pivot:ToObjectSpace(child.CFrame))
+			local part = child :: BasePart
+			table.insert(rig.parts, part)
+			local offset: CFrame = pivot:ToObjectSpace(part.CFrame)
+			table.insert(rig.offsets, offset)
 		end
 	end
 	return rig

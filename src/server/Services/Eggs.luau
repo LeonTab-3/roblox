@@ -250,7 +250,7 @@ end
 
 -- Swaps the egg of a random nest in this zone for one whose mutation is already decided.
 function Eggs.spawnMutated(zone: number, mutationId: string)
-	local inZone = {}
+	local inZone: { Nest } = {}
 	for _, nest in nests do
 		if nest.zone == zone then
 			table.insert(inZone, nest)

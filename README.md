@@ -61,6 +61,7 @@ mkdir -p build
 rojo build -o build/DontWakeTheDragon.rbxl
 lune run tests/rules build/DontWakeTheDragon.rbxl        # Spielregeln
 lune run tests/playthrough build/DontWakeTheDragon.rbxl  # Server + Client mit Test-Spielern
+lune run tests/soak build/DontWakeTheDragon.rbxl         # 8 Spieler machen Zufälliges
 lune run tests/balance build/DontWakeTheDragon.rbxl      # Wie schnell kommt man voran?
 ```
 

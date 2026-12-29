@@ -343,6 +343,20 @@ test("the best dragon follows its owner", function()
 	assert((folder:GetChildren()[1].Body.CFrame.Position - position).Magnitude < 8, "left behind")
 end)
 
+test("rainbow dragons change their color", function()
+	local before = profileOf(alice)
+	PlayerData.set(PlayerData.get(alice), Profile.addPet(before, { id = 0, species = "magmaw", mutation = "rainbow" }, {}))
+	Plots.render(alice)
+	advance(1)
+	local body = game.Workspace.Companions:GetChildren()[1].Body
+	local first = body.Color
+	advance(1)
+	assert(body.Color ~= first, "the color stands still")
+	PlayerData.set(PlayerData.get(alice), before)
+	Plots.render(alice)
+	advance(1)
+end)
+
 test("the leaderboard shows the best earners", function()
 	Harness.stores.TopIncome_v1["99"] = 5000
 	Harness.idle(121)

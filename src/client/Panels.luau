@@ -247,7 +247,7 @@ local function buildRebirth()
 	}, Ui.Colors.Pink, "", function()
 		actionRemote:FireServer("rebirth")
 	end)
-	window.update = function(state)
+	window.update = function(state: any)
 		local bonus = Config.RebirthBonus * 100
 		bonusLine.Text = `Cash forever: +{state.rebirths * bonus}% → +{(state.rebirths + 1) * bonus}%`
 		slotLine.Text = if state.slots < Config.MaxSlots
@@ -265,13 +265,13 @@ end
 -- Robux shop -------------------------------------------------------------------------------
 
 local function sortedOffers(offers: any): { any }
-	local result = {}
+	local result: { { key: string, offer: any } } = {}
 	for key, offer in offers do
 		if offer.id ~= 0 then
 			table.insert(result, { key = key, offer = offer })
 		end
 	end
-	table.sort(result, function(a, b)
+	table.sort(result, function(a: any, b: any)
 		return a.key < b.key
 	end)
 	return result
