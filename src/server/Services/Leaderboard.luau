@@ -45,10 +45,10 @@ local function submit(player: Player, session: PlayerData.Session)
 	local ok, message = pcall(function()
 		(store :: OrderedDataStore):SetAsync(tostring(player.UserId), score)
 	end)
-	if ok then
-		written[player] = score
-	else
+	if not ok then
 		warn(`[Leaderboard] Saving {player.UserId} failed: {message}`)
+	elseif player.Parent then -- may have left while this was saving
+		written[player] = score
 	end
 end
 
@@ -89,11 +89,16 @@ function Leaderboard.refresh()
 		return
 	end
 	isBusy = true
-	for player, session in table.clone(PlayerData.all()) do
-		submit(player, session)
+	local ok, message = pcall(function()
+		for player, session in table.clone(PlayerData.all()) do
+			submit(player, session)
+		end
+		show()
+	end)
+	isBusy = false -- also after an error, or the board would never change again
+	if not ok then
+		warn(`[Leaderboard] Refreshing failed: {message}`)
 	end
-	show()
-	isBusy = false
 end
 
 function Leaderboard.forget(player: Player)

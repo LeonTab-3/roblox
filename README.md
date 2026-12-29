@@ -10,6 +10,10 @@ eine der grünen Nischen.
 - 6 Zonen, 18 Drachen, 4 Mutationen (Golden bis Rainbow)
 - Drachen aus anderen Basen klauen, dagegen helfen Schild und Bonk-Hammer
 - Blood Moon alle 10 Minuten: 5x Mutations-Chance
+- Goldenes Ei alle 4 Minuten: eine Lichtsäule zeigt allen, wo es liegt
+- Fusion: drei gleiche Drachen werden zu einem stärkeren
+- Tägliche Geschenke, drei Quests am Tag, Bonus für volle Index-Reihen und für Freunde auf dem Server
+- Pfeil für Neulinge und zur nächsten Nische, Bestenliste über alle Server, dein bester Drache läuft mit
 - Speichern, Offline-Verdienst, Drachen-Index, Handy-Unterstützung
 - Eier per Antippen aufknacken, Drachen streicheln, große Schlüpf-Show für seltene Drachen
 - Cartoon-UI mit 3D-Icons, dazu Knack- und Plopp-Sounds, Vogelgezwitscher und ruhige Musik
@@ -45,7 +49,8 @@ angezeigte Gewinnchancen, und in manchen Ländern ist es gesperrt.
 | Map-Maße | `src/shared/Layout.luau` |
 | Sounds und Musik | `src/client/Sounds.luau` |
 | Farben, Knöpfe und Schrift im UI | `src/client/Ui.luau` |
-| Fenster-Inhalte | `src/client/Panels.luau` |
+| Fenster-Inhalte | `src/client/Panels.luau`, `DailyPanel.luau`, `FusionPanel.luau` |
+| Geschenk-Codes | `src/server/Services/Codes.luau` |
 | Bäume, Stände und Deko der Zonen | `src/server/Decor.luau` |
 | Aussehen der Drachen und Eier | `src/shared/Models.luau` |
 
