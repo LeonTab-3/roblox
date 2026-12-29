@@ -6,8 +6,8 @@
 
 return {
 	Passes = {
-		doubleCash = { id = 0, name = "2x Cash", description = "All dragons earn double, forever." },
-		bigBackpack = { id = 0, name = "+2 Backpack", description = "Carry two extra eggs per trip." },
+		doubleCash = { id = 2134284002, name = "2x Cash", description = "All dragons earn double, forever." },
+		bigBackpack = { id = 2134243836, name = "+2 Backpack", description = "Carry two extra eggs per trip." },
 	},
 	Products = {
 		-- Pays out this many seconds of your current income, but at least `minimum`.
