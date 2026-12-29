@@ -24,6 +24,7 @@ export type Session = {
 	passes: { [string]: boolean },
 	boosts: { [string]: number }, -- server time at which each one ends
 	friends: number, -- how many of them are on this server
+	titleBonus: { cash: number?, luck: number?, speed: number? }, -- from the worn title
 	offlineEarned: number,
 	dirty: boolean,
 	saving: boolean,
@@ -165,6 +166,7 @@ function PlayerData.load(player: Player): Session?
 		passes = {},
 		boosts = {},
 		friends = 0,
+		titleBonus = {},
 		offlineEarned = offline,
 		dirty = true,
 		saving = false,
@@ -222,11 +224,12 @@ end
 
 function PlayerData.multiplier(session: Session): number
 	local passes = (if session.passes.doubleCash then 2 else 1) * (if session.passes.vip then VIP_CASH else 1)
-	return passes * Profile.friendMultiplier(session.friends)
+	return passes * Profile.friendMultiplier(session.friends) * (1 + (session.titleBonus.cash or 0))
 end
 
 function PlayerData.speedFactor(session: Session): number
-	return (if session.boosts.dash then Items.DashSpeed else 1) * (if session.passes.swiftFeet then SWIFT_FEET else 1)
+	local boosts = (if session.boosts.dash then Items.DashSpeed else 1) * (if session.passes.swiftFeet then SWIFT_FEET else 1)
+	return boosts * (1 + (session.titleBonus.speed or 0))
 end
 
 function PlayerData.carryCapacity(session: Session): number

@@ -56,6 +56,18 @@ function Shop.loadPasses(session: PlayerData.Session)
 	end
 end
 
+local function findDonation(productId: number): any
+	for _, donation in Monetization.Donations do
+		if donation.id == productId then
+			return donation
+		end
+	end
+	return nil
+end
+
+-- Set by the entry script, so the donor board and the title list follow at once.
+Shop.onDonation = function(_player: Player) end
+
 local function findProduct(productId: number): any
 	for _, product in Monetization.Products :: any do
 		if product.id ~= 0 and product.id == productId then
@@ -79,10 +91,18 @@ function Shop.processReceipt(receipt: any): Enum.ProductPurchaseDecision
 	local player = Players:GetPlayerByUserId(receipt.PlayerId)
 	local session = player and PlayerData.get(player)
 	local product = findProduct(receipt.ProductId)
-	if not player or not session or not product then
+	local donation = findDonation(receipt.ProductId)
+	if not player or not session or not (product or donation) then
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
-	if not Profile.hasReceipt(session.profile, receipt.PurchaseId) then
+	if donation and not Profile.hasReceipt(session.profile, receipt.PurchaseId) then
+		local robux = receipt.CurrencySpent or donation.price
+		local paid = Profile.addDonation(session.profile, robux)
+		PlayerData.set(session, Profile.recordReceipt(paid, receipt.PurchaseId))
+		Net.notify(player, `Thank you for donating {robux} Robux!`, "epic", "victory")
+		Net.notifyAll(`💝 {player.DisplayName} donated {robux} Robux!`, "epic")
+		task.spawn(Shop.onDonation, player)
+	elseif product and not Profile.hasReceipt(session.profile, receipt.PurchaseId) then
 		local paid, reward = payOut(session, product)
 		PlayerData.set(session, Profile.recordReceipt(paid, receipt.PurchaseId))
 		Net.notify(player, `Thank you! {reward}`, "epic", "victory")

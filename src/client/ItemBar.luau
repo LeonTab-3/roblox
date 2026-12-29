@@ -53,10 +53,15 @@ local function createSlot(item: Items.Item, order: number): Slot
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromScale(1, 1),
 		Parent = root,
-	}, item.color, nil, function()
+	}, Ui.Colors.Card, nil, function()
 		actionRemote:FireServer("useItem", item.id)
 	end)
-	Icons.add(item.icon, button.face, { Size = UDim2.fromScale(1, 1), ZIndex = 3 })
+	Icons.add(item.icon, button.face, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.46),
+		Size = UDim2.fromScale(0.68, 0.68),
+		ZIndex = 3,
+	})
 	local count = Ui.label({
 		AnchorPoint = Vector2.new(1, 1),
 		Position = UDim2.new(1, -4, 1, -2),

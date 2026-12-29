@@ -133,6 +133,8 @@ for _, entry in {
 	{ "RemoteEvent", "OnClientEvent" },
 	{ "ProximityPrompt", "Triggered" },
 	{ "Tool", "Activated" },
+	{ "UserInputService", "TouchTapInWorld" },
+	{ "UserInputService", "InputBegan" },
 	{ "GuiButton", "Activated" },
 	{ "GuiButton", "MouseButton1Down" },
 	{ "GuiButton", "MouseButton1Up" },

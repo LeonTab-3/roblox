@@ -55,6 +55,8 @@ local moves = {
 		local pad = pick({ { x = 0, z = 0 }, Layout.CollectPad, Layout.ShieldPad })
 		local spot = Layout.plotToWorld(player:GetAttribute("PlotIndex"), pad)
 		Harness.moveTo(player, spot.x, spot.z)
+		local action = game.ReplicatedStorage.Remotes.Action
+		Harness.signal(action, "OnServerEvent"):Fire(player, "place", { x = spot.x + math.random(-25, 25), z = spot.z + math.random(-25, 25) })
 	end,
 	steal = function(player)
 		local victim = pick(players)

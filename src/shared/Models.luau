@@ -180,6 +180,62 @@ local function addLimbs(model: Model, body: Look, accent: Look, s: number)
 	end
 end
 
+-- What makes the other animals look different from a plain dragon.
+local TRAITS: { [string]: (Model, Look, Look, number) -> () } = {
+	bunny = function(model, body, accent, s)
+		for _, side in { -1, 1 } do
+			local ear = CFrame.new(side * 0.55 * s, 4.3 * s, -0.5 * s) * CFrame.Angles(0, 0, side * -0.18)
+			blob(model, "Ear", Vector3.new(0.6, 2, 0.45) * s, ear, body)
+			blob(model, "InnerEar", Vector3.new(0.3, 1.5, 0.15) * s, ear * CFrame.new(0, 0, -0.22 * s), accent)
+		end
+		blob(model, "Puff", Vector3.new(1, 1, 1) * s, CFrame.new(0, 1.3 * s, 2.9 * s), accent)
+	end,
+	cat = function(model, body, accent, s)
+		for _, side in { -1, 1 } do
+			local ear = CFrame.new(side * 0.95 * s, 3.65 * s, -0.55 * s)
+			for _, turn in { 0, math.pi } do
+				wedge(model, "Ear", Vector3.new(0.3, 0.9, 0.45) * s, ear * CFrame.Angles(0, math.pi / 2 + turn, 0) * CFrame.new(0, 0, 0.22 * s), body)
+			end
+			for index = -1, 1 do
+				local whisker = CFrame.new(side * 0.9 * s, (2.25 + index * 0.14) * s, -1.6 * s) * CFrame.Angles(0, 0, side * index * 0.2)
+				blob(model, "Whisker", Vector3.new(0.9, 0.05, 0.05) * s, whisker, accent)
+			end
+		end
+	end,
+	fox = function(model, body, accent, s)
+		for _, side in { -1, 1 } do
+			local ear = CFrame.new(side * 0.8 * s, 3.8 * s, -0.5 * s) * CFrame.Angles(0, 0, side * -0.3)
+			blob(model, "Ear", Vector3.new(0.55, 1.3, 0.4) * s, ear, body)
+			blob(model, "EarTip", Vector3.new(0.35, 0.5, 0.45) * s, ear * CFrame.new(0, 0.55 * s, 0), accent)
+		end
+		blob(model, "Brush", Vector3.new(1.3, 1.3, 2.1) * s, CFrame.new(0, 2 * s, 2.7 * s) * CFrame.Angles(math.rad(-35), 0, 0), body)
+		blob(model, "BrushTip", Vector3.new(0.85, 0.85, 1) * s, CFrame.new(0, 2.5 * s, 3.45 * s), accent)
+	end,
+	turtle = function(model, _, accent, s)
+		blob(model, "Carapace", Vector3.new(2.7, 2.1, 2.6) * s, CFrame.new(0, 1.75 * s, 0.65 * s), accent)
+		for index = 0, 5 do
+			local angle = index * math.pi / 3
+			local at = CFrame.new(math.cos(angle) * 0.75 * s, 2.65 * s, (0.75 + math.sin(angle) * 0.75) * s)
+			blob(model, "Plate", Vector3.new(0.7, 0.35, 0.7) * s, at, { color = accent.color:Lerp(BLACK, 0.25) })
+		end
+	end,
+	unicorn = function(model, _, accent, s)
+		for index = 0, 3 do
+			local size = (0.5 - index * 0.1) * s
+			local look: Look = { color = accent.color, material = Enum.Material.Neon }
+			blob(model, "Spiral", Vector3.new(size, size * 1.4, size), CFrame.new(0, (3.65 + index * 0.45) * s, (-1.2 - index * 0.1) * s), look)
+		end
+	end,
+	fins = function(model, _, accent, s)
+		for _, side in { -1, 1 } do
+			wedge(model, "Fin", Vector3.new(0.12, 1.1, 1.3) * s, CFrame.new(side * 1.15 * s, 3 * s, -0.5 * s) * CFrame.Angles(0, side * 0.5, side * -1.1), accent)
+		end
+		for index = 0, 3 do
+			wedge(model, "Crest", Vector3.new(0.14, 0.9, 0.7) * s, CFrame.new(0, (3.7 - index * 0.55) * s, (-0.4 + index * 0.55) * s), accent)
+		end
+	end,
+}
+
 function Models.scaleOf(species: Config.Species): number
 	return BOSS_RARITY_SCALE[species.rarity] or 1
 end
@@ -201,6 +257,10 @@ function Models.dragonling(species: Config.Species, mutationId: string?, size: n
 	blob(model, "Head", Vector3.new(2.0, 1.8, 1.8) * s, CFrame.new(0, 2.7 * s, -0.7 * s), body)
 	addFace(model, accent, s)
 	addLimbs(model, body, accent, s)
+	local trait = TRAITS[species.trait or ""]
+	if trait then
+		trait(model, body, accent, s)
+	end
 
 	if mutation and mutation.color then
 		addSparkles(model, "Body", mutation.color)

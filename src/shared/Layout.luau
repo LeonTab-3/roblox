@@ -6,16 +6,16 @@ local Config = require(script.Parent.Config)
 
 local Layout = {}
 
-Layout.HalfWidth = 40
+Layout.HalfWidth = 56
 Layout.WallHeight = 44
 Layout.ZoneLength = 150
 Layout.LairLength = 130
 Layout.AlcoveWidth = 24
 Layout.AlcoveDepth = 18
-Layout.PlotSize = 40
-Layout.PlotSpacing = 54
-Layout.LaneOffset = 46
-Layout.FirstPlotZ = 58
+Layout.PlotSize = 60
+Layout.PlotSpacing = 72
+Layout.LaneOffset = 52
+Layout.FirstPlotZ = 68
 Layout.PadRadius = 5
 
 Layout.CaveEndZ = -Layout.ZoneLength * #Config.Zones
@@ -88,13 +88,73 @@ function Layout.isInPlot(index: number, x: number, z: number): boolean
 end
 
 -- Local offsets inside a plot. Negative z faces the lane.
-Layout.CollectPad = { x = -10, z = -13 }
-Layout.ShieldPad = { x = 10, z = -13 }
+Layout.CollectPad = { x = -16, z = -22 }
+Layout.ShieldPad = { x = 16, z = -22 }
 
+Layout.PetGap = 5 -- how close two eggs or dragons may stand
+Layout.PlotMargin = 4 -- distance from the fence
+local GRID_COLUMNS, GRID_STEP = 6, 9
+
+-- The tidy place a dragon gets when nobody chose one for it.
 function Layout.slotOffset(slot: number): Point
-	local column = (slot - 1) % 4
-	local row = math.floor((slot - 1) / 4)
-	return { x = -12 + column * 8, z = -4 + row * 6.5 }
+	local column = (slot - 1) % GRID_COLUMNS
+	local row = math.floor((slot - 1) / GRID_COLUMNS)
+	return { x = -(GRID_COLUMNS - 1) * GRID_STEP / 2 + column * GRID_STEP, z = -8 + row * 8 }
+end
+
+local function distance(a: Point, b: Point): number
+	return math.sqrt((a.x - b.x) ^ 2 + (a.z - b.z) ^ 2)
+end
+
+-- Inside the fence and clear of both pads.
+function Layout.isPlaceable(spot: Point): boolean
+	local limit = Layout.PlotSize / 2 - Layout.PlotMargin
+	local clear = Layout.PadRadius + 2
+	return math.abs(spot.x) <= limit
+		and math.abs(spot.z) <= limit
+		and distance(spot, Layout.CollectPad) >= clear
+		and distance(spot, Layout.ShieldPad) >= clear
+end
+
+local function isFree(spot: Point, taken: { Point }): boolean
+	if not Layout.isPlaceable(spot) then
+		return false
+	end
+	for _, other in taken do
+		if distance(spot, other) < Layout.PetGap then
+			return false
+		end
+	end
+	return true
+end
+
+local SEARCH_RINGS, SEARCH_STEP = 24, 1.5
+
+-- The wished spot, or the free one closest to it. Without a wish: the next place in the grid.
+function Layout.freeSpot(wish: Point?, taken: { Point }): Point
+	if not wish then
+		local slot = 1
+		while slot < 60 and not isFree(Layout.slotOffset(slot), taken) do
+			slot += 1
+		end
+		return Layout.slotOffset(slot)
+	end
+	local limit = Layout.PlotSize / 2 - Layout.PlotMargin
+	local start = { x = math.clamp(wish.x, -limit, limit), z = math.clamp(wish.z, -limit, limit) }
+	for ring = 0, SEARCH_RINGS do
+		local steps = math.max(1, ring * 6)
+		for step = 1, steps do
+			local angle = step / steps * math.pi * 2
+			local spot = {
+				x = start.x + math.cos(angle) * ring * SEARCH_STEP,
+				z = start.z + math.sin(angle) * ring * SEARCH_STEP,
+			}
+			if isFree(spot, taken) then
+				return spot
+			end
+		end
+	end
+	return start
 end
 
 function Layout.plotToWorld(index: number, offset: Point): Point
@@ -103,10 +163,14 @@ function Layout.plotToWorld(index: number, offset: Point): Point
 	return { x = center.x + side * offset.z, z = center.z - side * offset.x }
 end
 
+function Layout.worldToPlot(index: number, x: number, z: number): Point
+	local center, side = Layout.plotCenter(index)
+	return { x = -side * (z - center.z), z = side * (x - center.x) }
+end
+
 -- Whether someone could have walked this far. The slack absorbs lag, never a teleport.
 function Layout.isReachable(from: Point, to: Point, seconds: number, speed: number): boolean
-	local distance = math.sqrt((to.x - from.x) ^ 2 + (to.z - from.z) ^ 2)
-	return distance <= speed * 1.5 * seconds + 12
+	return distance(from, to) <= speed * 1.5 * seconds + 12
 end
 
 return Layout

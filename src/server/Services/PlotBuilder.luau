@@ -12,7 +12,6 @@ local Profile = require(ReplicatedStorage.Shared.Profile)
 local Parts = require(script.Parent.Parent.Parts)
 
 local PEDESTAL_TOP = 1.5
-local LOCKED_COLOR = Color3.fromRGB(150, 140, 130)
 local OPEN_COLOR = Color3.fromRGB(255, 236, 196)
 local STRAW = Color3.fromRGB(232, 190, 104)
 local FENCE = Color3.fromRGB(255, 246, 226)
@@ -47,7 +46,6 @@ export type View = {
 	shieldLabel: TextLabel,
 	dome: BasePart,
 	spawn: SpawnLocation,
-	pedestals: { BasePart },
 }
 
 local PlotBuilder = {}
@@ -67,7 +65,7 @@ local function floatingLabel(anchor: BasePart, size: UDim2, height: number, dist
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.FredokaOne
+	label.Font = Enum.Font.BuilderSansExtraBold
 	label.TextScaled = true
 	label.TextColor3 = Color3.new(1, 1, 1)
 	label.Text = ""
@@ -153,11 +151,11 @@ function PlotBuilder.build(parent: Instance, index: number): View
 		material = Enum.Material.Grass,
 	})
 	local fence = buildFence(model, index)
-	for _, x in { -9, 9 } do
+	for _, x in { -12, 12 } do
 		Parts.part(model, {
 			name = "SignPost",
 			size = Vector3.new(1.2, 13, 1.2),
-			cframe = frame(index, { x = x, z = 19.6 }, 6.5),
+			cframe = frame(index, { x = x, z = Layout.PlotSize / 2 - 0.4 }, 6.5),
 			color = DARK_WOOD,
 			material = Enum.Material.Wood,
 		})
@@ -165,7 +163,7 @@ function PlotBuilder.build(parent: Instance, index: number): View
 	local sign = Parts.part(model, {
 		name = "Sign",
 		size = Vector3.new(22, 6, 0.8),
-		cframe = frame(index, { x = 0, z = 19 }, 13),
+		cframe = frame(index, { x = 0, z = Layout.PlotSize / 2 - 1 }, 13),
 		color = WOOD,
 		material = Enum.Material.WoodPlanks,
 		collide = false,
@@ -174,27 +172,6 @@ function PlotBuilder.build(parent: Instance, index: number): View
 
 	local cashLabel = buildPad(model, index, Layout.CollectPad, GOLD, "CollectPad")
 	local shieldLabel = buildPad(model, index, Layout.ShieldPad, SHIELD_BLUE, "ShieldPad")
-
-	local pedestals = {}
-	for slot = 1, Config.MaxSlots do
-		local pedestal = Parts.part(model, {
-			name = "Pedestal" .. slot,
-			size = Vector3.new(5.4, 1, 5.4),
-			cframe = frame(index, Layout.slotOffset(slot), 0.9),
-			color = LOCKED_COLOR,
-			disc = true,
-		})
-		Parts.part(model, {
-			name = "Straw",
-			size = Vector3.new(4.4, 0.3, 4.4),
-			cframe = frame(index, Layout.slotOffset(slot), 1.35),
-			color = STRAW,
-			material = Enum.Material.Fabric,
-			collide = false,
-			disc = true,
-		})
-		table.insert(pedestals, pedestal)
-	end
 
 	local dome = Parts.part(model, {
 		name = "ShieldDome",
@@ -212,7 +189,7 @@ function PlotBuilder.build(parent: Instance, index: number): View
 	local spawnLocation = Instance.new("SpawnLocation")
 	spawnLocation.Name = "Spawn"
 	spawnLocation.Size = Vector3.new(6, 0.4, 6)
-	spawnLocation.CFrame = frame(index, { x = 0, z = -13 }, 0.6)
+	spawnLocation.CFrame = frame(index, { x = 0, z = -Layout.PlotSize / 2 + 7 }, 0.6)
 	spawnLocation.Anchored = true
 	spawnLocation.CanCollide = false
 	spawnLocation.Neutral = true
@@ -232,7 +209,6 @@ function PlotBuilder.build(parent: Instance, index: number): View
 		shieldLabel = shieldLabel,
 		dome = dome,
 		spawn = spawnLocation,
-		pedestals = pedestals,
 	}
 end
 
@@ -253,12 +229,6 @@ function PlotBuilder.setOwner(view: View, name: string?, rebirths: number)
 	for _, part in view.fence do
 		part.Color = style.fence
 		part.Material = style.material
-	end
-end
-
-function PlotBuilder.setSlots(view: View, unlocked: number)
-	for slot, pedestal in view.pedestals do
-		pedestal.Color = if slot <= unlocked then OPEN_COLOR else LOCKED_COLOR
 	end
 end
 
@@ -297,7 +267,7 @@ export type PetHandlers = { sell: (Player) -> (), steal: (Player) -> () }
 -- Puts an egg, a dragon or an empty "stolen" marker on a pedestal.
 function PlotBuilder.showPet(
 	view: View,
-	slot: number,
+	spot: Layout.Point,
 	owner: Player,
 	pet: Profile.Pet,
 	isStolen: boolean,
@@ -313,7 +283,25 @@ function PlotBuilder.showPet(
 		model = Models.dragonling(species, pet.mutation)
 	end
 	model.Name = "Pet"
-	model:PivotTo(frame(view.index, Layout.slotOffset(slot), PEDESTAL_TOP))
+	model:PivotTo(frame(view.index, spot, PEDESTAL_TOP))
+	-- The nest under it goes wherever it goes.
+	Parts.part(model, {
+		name = "PadBase",
+		size = Vector3.new(5, 1, 5),
+		cframe = frame(view.index, spot, 0.9),
+		color = OPEN_COLOR,
+		disc = true,
+		collide = false,
+	})
+	Parts.part(model, {
+		name = "Straw",
+		size = Vector3.new(4.1, 0.3, 4.1),
+		cframe = frame(view.index, spot, 1.35),
+		color = STRAW,
+		material = Enum.Material.Fabric,
+		collide = false,
+		disc = true,
+	})
 	model:SetAttribute("Bob", not isStolen)
 	model:SetAttribute("PetId", pet.id)
 	model:SetAttribute("OwnerId", owner.UserId)
@@ -322,7 +310,7 @@ function PlotBuilder.showPet(
 	local anchor = Parts.part(model, {
 		name = "Anchor",
 		size = TAP_ZONE,
-		cframe = frame(view.index, Layout.slotOffset(slot), PEDESTAL_TOP + 1.5),
+		cframe = frame(view.index, spot, PEDESTAL_TOP + 1.5),
 		color = Color3.new(1, 1, 1),
 		transparency = 1,
 		collide = false,
@@ -344,6 +332,10 @@ function PlotBuilder.showPet(
 		label:SetAttribute("HatchSeconds", Config.Zones[species.zone].hatchSeconds)
 	else
 		label.Text = petText(pet, species)
+		local move = prompt(anchor, "MovePrompt", "Move", species.name, 0)
+		move:SetAttribute("OwnerId", owner.UserId)
+		move.KeyboardKeyCode = Enum.KeyCode.F
+		move.UIOffset = Vector2.new(0, -70)
 		local sell = prompt(anchor, "SellPrompt", `Sell for {Format.cash(Profile.sellValue(pet))}`, species.name, 1)
 		sell:SetAttribute("OwnerId", owner.UserId)
 		sell.Triggered:Connect(handlers.sell)

@@ -66,7 +66,7 @@ local function addLabel(anchor: BasePart, species: Config.Species, mutation: Con
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.FredokaOne
+	label.Font = Enum.Font.BuilderSansExtraBold
 	label.TextScaled = true
 	label.TextColor3 = Config.RarityColors[species.rarity]
 	local stroke = Instance.new("UIStroke")
@@ -119,7 +119,8 @@ function Eggs.grab(player: Player, nest: Nest)
 		startedAt = os.clock(),
 		from = { x = nest.position.X, z = nest.position.Z },
 	})
-	Dragon.noise(Config.Zones[nest.zone].noise * Boosts.noiseFactor(session))
+	local quiet = 1 - (session.profile.upgrades.quiet or 0) * Config.QuietPerLevel
+	Dragon.noise(Config.Zones[nest.zone].noise * Boosts.noiseFactor(session) * quiet)
 	session.dirty = true
 end
 

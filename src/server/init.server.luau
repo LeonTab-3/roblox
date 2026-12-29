@@ -25,6 +25,7 @@ local Leaderboard = require(script.Services.Leaderboard)
 local PlayerData = require(script.Services.PlayerData)
 local Plots = require(script.Services.Plots)
 local Shop = require(script.Services.Shop)
+local TitleService = require(script.Services.TitleService)
 
 local RESPAWN_SECONDS = 3
 local ACTIONS_PER_SECOND = 10
@@ -76,6 +77,11 @@ local function sendState(player: Player, session: PlayerData.Session)
 		items = profile.items,
 		trails = profile.trails,
 		trail = profile.trail,
+		title = profile.title,
+		titles = TitleService.listFor(session),
+		donated = profile.donated,
+		stats = profile.stats,
+		luck = Profile.luck(profile) + (session.titleBonus.luck or 0),
 		fusions = Profile.fusions(profile, Carry.stolenFrom(player)),
 	})
 	setStat(player, "Cash", Format.cash(profile.cash))
@@ -100,6 +106,7 @@ local function spawnCharacter(player: Player)
 	Carry.refresh(player)
 	Bonk.give(player)
 	Boosts.showTrail(player)
+	TitleService.show(player)
 end
 
 local function onJoin(player: Player)
@@ -115,6 +122,8 @@ local function onJoin(player: Player)
 	Plots.render(player)
 	spawnCharacter(player)
 	Shop.loadPasses(session)
+	TitleService.show(player)
+	Carry.refresh(player)
 	local earned = session.offlineEarned
 	-- Offline cash was worked out before the passes were known, so their share follows here.
 	local extra = math.floor(earned * (PlayerData.multiplier(session) - 1))
@@ -204,6 +213,24 @@ actions.code = function(player, session, input)
 	end
 end
 
+actions.title = function(player, session, id)
+	if type(id) == "string" then
+		TitleService.wear(player, session, id)
+		Carry.refresh(player)
+		session.dirty = true
+	end
+end
+
+actions.place = function(player, _, choice)
+	if type(choice) ~= "table" then
+		return
+	end
+	local x, z, petId = (choice :: any).x, (choice :: any).z, (choice :: any).petId
+	if type(x) == "number" and type(z) == "number" and (petId == nil or type(petId) == "number") then
+		Plots.place(player, x, z, petId)
+	end
+end
+
 actions.buyItem = function(player, session, id)
 	if type(id) == "string" then
 		Boosts.buy(player, session, id)
@@ -262,16 +289,20 @@ local function respawnStep()
 end
 
 local plotCount = math.max(1, Players.MaxPlayers)
-local map, boardLabels = MapBuilder.build(plotCount)
+local map, earnerRows, donorRows = MapBuilder.build(plotCount)
 Plots.start(map, plotCount)
 Eggs.start(map)
 Dragon.start()
-Leaderboard.start(boardLabels)
+Leaderboard.start(earnerRows, donorRows)
 BloodMoon.start()
 Shop.onPass = function(player)
 	Carry.refresh(player)
 	Boosts.showTrail(player)
 	Plots.render(player)
+end
+Shop.onDonation = function(player)
+	TitleService.show(player)
+	Leaderboard.submitDonor(player)
 end
 Shop.start()
 PlayerData.bindToClose()

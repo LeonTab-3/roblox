@@ -9,33 +9,38 @@ local Ui = {}
 
 local rgb = Color3.fromRGB
 
+-- Light "frosted glass", in the manner of Windows 11: white surfaces, soft shadows, round shapes.
 Ui.Colors = {
-	Ink = rgb(20, 18, 34), -- outlines and shadows
-	Window = rgb(37, 34, 58),
-	Card = rgb(56, 52, 84),
-	CardShade = rgb(29, 26, 46), -- tracks, empty places, input fields
-	Text = rgb(246, 244, 255),
-	Muted = rgb(180, 174, 212),
-	Gold = rgb(255, 190, 48),
-	Green = rgb(70, 196, 92),
-	Red = rgb(240, 76, 84),
-	Blue = rgb(62, 146, 255),
-	Pink = rgb(242, 92, 166),
-	Purple = rgb(142, 98, 255),
-	Orange = rgb(255, 140, 50),
-	Grey = rgb(98, 93, 126),
+	Ink = rgb(22, 24, 36), -- shadows and outlines over the world
+	Window = rgb(240, 242, 249),
+	Card = rgb(255, 255, 255),
+	CardShade = rgb(226, 229, 240), -- tracks, empty places, input fields
+	Line = rgb(208, 212, 228),
+	Text = rgb(28, 31, 46),
+	Muted = rgb(103, 108, 134),
+	Gold = rgb(232, 156, 0),
+	Green = rgb(28, 176, 96),
+	Red = rgb(232, 72, 86),
+	Blue = rgb(0, 112, 224),
+	Pink = rgb(232, 76, 156),
+	Purple = rgb(122, 88, 236),
+	Orange = rgb(244, 124, 32),
+	Grey = rgb(150, 156, 180),
 	White = Color3.new(1, 1, 1),
 }
+
+Ui.Font = Enum.Font.BuilderSansExtraBold
+Ui.TextFont = Enum.Font.BuilderSansBold
 
 export type Button = {
 	root: TextButton,
 	face: Frame,
-	shadow: Frame,
+	shadow: ImageLabel,
 	label: TextLabel?,
 	color: Color3,
 }
 
-local FACE_DROP = 4
+local SHADOW_IMAGE = "rbxassetid://140245567958416"
 local BLACK = Color3.new()
 
 function Ui.make(className: string, properties: { [string]: any }, children: { Instance }?): any
@@ -72,22 +77,41 @@ function Ui.outline(thickness: number, color: Color3?): UIStroke
 	})
 end
 
--- A fine light line around cards and windows, so they stand out from the dark ground.
-function Ui.edge(transparency: number?): UIStroke
+-- A fine line around cards and windows. Over colour it is a light rim.
+function Ui.edge(transparency: number?, color: Color3?): UIStroke
 	return Ui.make("UIStroke", {
 		Thickness = 1.5,
-		Color = Ui.Colors.White,
-		Transparency = transparency or 0.86,
+		Color = color or Ui.Colors.Line,
+		Transparency = transparency or 0,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 	})
 end
 
 -- Lighter at the top, darker at the bottom: makes flat colours look soft and round.
 function Ui.shine(strength: number?): UIGradient
-	local amount = strength or 0.16
+	local amount = strength or 0.12
 	return Ui.make("UIGradient", {
 		Rotation = 90,
 		Color = ColorSequence.new(Ui.Colors.White, Ui.Colors.White:Lerp(BLACK, amount)),
+	})
+end
+
+-- A soft shadow that reaches `spread` pixels past its parent. The parent must not clip.
+function Ui.shadow(parent: Instance, spread: number?, transparency: number?): ImageLabel
+	local size = spread or 16
+	return Ui.make("ImageLabel", {
+		Name = "Soft",
+		BackgroundTransparency = 1,
+		Image = SHADOW_IMAGE,
+		ImageTransparency = transparency or 0.55,
+		ScaleType = Enum.ScaleType.Slice,
+		SliceCenter = Rect.new(100, 100, 156, 156),
+		SliceScale = size / 48,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.5, size * 0.3),
+		Size = UDim2.new(1, size * 2, 1, size * 2),
+		ZIndex = 0,
+		Parent = parent,
 	})
 end
 
@@ -95,33 +119,34 @@ function Ui.frame(properties: { [string]: any }, children: { Instance }?): Frame
 	return Ui.make("Frame", merged({ BorderSizePixel = 0 }, properties), children)
 end
 
--- White text with a dark outline, for anything on colour or over the world.
+-- White text with a soft rim, for anything on colour or over the world.
 function Ui.label(properties: { [string]: any }, strokeThickness: number?): TextLabel
 	local label = Ui.make(
 		"TextLabel",
 		merged({
 			BackgroundTransparency = 1,
-			Font = Enum.Font.FredokaOne,
+			Font = Ui.Font,
 			TextScaled = true,
 			TextColor3 = Ui.Colors.White,
 		}, properties)
 	)
 	Ui.make("UIStroke", {
-		Thickness = strokeThickness or 1.5,
+		Thickness = strokeThickness or 1.2,
 		Color = Ui.Colors.Ink,
+		Transparency = 0.55,
 		LineJoinMode = Enum.LineJoinMode.Round,
 		Parent = label,
 	})
 	return label
 end
 
--- Text without outline, for cards.
+-- Dark text for light surfaces.
 function Ui.text(properties: { [string]: any }): TextLabel
 	return Ui.make(
 		"TextLabel",
 		merged({
 			BackgroundTransparency = 1,
-			Font = Enum.Font.FredokaOne,
+			Font = Ui.TextFont,
 			TextScaled = true,
 			TextColor3 = Ui.Colors.Text,
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -156,32 +181,45 @@ end
 function Ui.paint(button: Button, color: Color3)
 	button.color = color
 	button.face.BackgroundColor3 = color
-	button.shadow.BackgroundColor3 = color:Lerp(BLACK, 0.32)
+	button.shadow.ImageColor3 = color:Lerp(BLACK, 0.45)
+	-- Dark text on white buttons, white text on coloured ones.
+	local isLight = color.R + color.G + color.B > 2.5
+	if button.label then
+		button.label.TextColor3 = if isLight then Ui.Colors.Text else Ui.Colors.White
+	end
 end
 
--- A button with a thick lower edge. Pressing pushes the face down onto it.
+-- A round "bubble": glossy top, coloured glow underneath, sinks a little when pressed.
 function Ui.button(properties: { [string]: any }, color: Color3, text: string?, onClick: () -> ()): Button
 	local root: TextButton = Ui.make(
 		"TextButton",
 		merged({ BackgroundTransparency = 1, AutoButtonColor = false, Text = "" }, properties)
 	)
-	local shadow = Ui.frame({
-		Name = "Shadow",
-		Size = UDim2.fromScale(1, 1),
-		Parent = root,
-	}, { Ui.corner(13), Ui.outline(2) })
+	local shadow = Ui.shadow(root, 10, 0.5)
 	local face = Ui.frame({
 		Name = "Face",
-		Size = UDim2.new(1, 0, 1, -FACE_DROP),
+		Size = UDim2.fromScale(1, 1),
 		ZIndex = 2,
 		Parent = root,
-	}, { Ui.corner(13), Ui.shine(0.14), Ui.edge(0.72) })
+	}, { Ui.corner(18), Ui.shine(0.1), Ui.edge(0.45, Ui.Colors.White) })
+	Ui.frame({
+		Name = "Gloss",
+		Position = UDim2.new(0.08, 0, 0, 3),
+		Size = UDim2.fromScale(0.84, 0.36),
+		BackgroundColor3 = Ui.Colors.White,
+		BackgroundTransparency = 0.8,
+		ZIndex = 2,
+		Parent = face,
+	}, { Ui.corner(12) })
 	local button: Button = { root = root, face = face, shadow = shadow, label = nil, color = color }
 	if text then
-		button.label = Ui.label({
+		button.label = Ui.make("TextLabel", {
+			BackgroundTransparency = 1,
+			Font = Ui.Font,
+			TextScaled = true,
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.52),
-			Size = UDim2.new(1, -20, 0.54, 0),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.new(1, -20, 0.5, 0),
 			ZIndex = 3,
 			Text = text,
 			Parent = face,
@@ -195,12 +233,12 @@ function Ui.button(properties: { [string]: any }, color: Color3, text: string?, 
 		Ui.tween(scale, 0.18, { Scale = 1 }, Enum.EasingStyle.Back)
 	end
 	root.MouseEnter:Connect(function()
-		Ui.tween(scale, 0.15, { Scale = 1.06 }, Enum.EasingStyle.Back)
+		Ui.tween(scale, 0.15, { Scale = 1.05 }, Enum.EasingStyle.Back)
 	end)
 	root.MouseLeave:Connect(rest)
 	root.MouseButton1Down:Connect(function()
-		Ui.tween(face, 0.06, { Position = UDim2.fromOffset(0, FACE_DROP - 1) })
-		Ui.tween(scale, 0.06, { Scale = 0.96 })
+		Ui.tween(face, 0.06, { Position = UDim2.fromOffset(0, 2) })
+		Ui.tween(scale, 0.06, { Scale = 0.95 })
 	end)
 	root.MouseButton1Up:Connect(rest)
 	root.Activated:Connect(function()

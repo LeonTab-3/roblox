@@ -8,11 +8,13 @@ local Format = require(ReplicatedStorage.Shared.Format)
 local Profile = require(ReplicatedStorage.Shared.Profile)
 
 local DailyPanel = require(script.Parent.DailyPanel)
+local DonatePanel = require(script.Parent.DonatePanel)
 local FusionPanel = require(script.Parent.FusionPanel)
 local Hud = require(script.Parent.Hud)
 local Icons = require(script.Parent.Icons)
 local Rows = require(script.Parent.Rows)
 local ShopPanel = require(script.Parent.ShopPanel)
+local TitlePanel = require(script.Parent.TitlePanel)
 local Sounds = require(script.Parent.Sounds)
 local Ui = require(script.Parent.Ui)
 local Windows = require(script.Parent.Windows)
@@ -26,6 +28,11 @@ local REBIRTH_LINE, REBIRTH_BUTTON, REBIRTH_GAP = 66, 78, 14
 local UPGRADE_LOOKS: { [string]: { icon: string, color: Color3 } } = {
 	suit = { icon = "suit", color = Ui.Colors.Orange },
 	speed = { icon = "boot", color = Ui.Colors.Blue },
+	gold = { icon = "coin", color = Ui.Colors.Gold },
+	nest = { icon = "nest", color = Ui.Colors.Pink },
+	warmer = { icon = "egg", color = Ui.Colors.Orange },
+	quiet = { icon = "hush", color = Ui.Colors.Purple },
+	shield = { icon = "shield", color = Ui.Colors.Blue },
 	carry = { icon = "backpack", color = Color3.fromRGB(240, 190, 130) },
 	luck = { icon = "clover", color = Ui.Colors.Green },
 }
@@ -40,6 +47,16 @@ local function describeUpgrade(kind: string, level: number): string
 		return if zone then `Unlocks {zone.name}` else "Every zone is safe"
 	elseif kind == "speed" then
 		return `Speed {Config.BaseWalkSpeed + level * Config.SpeedPerLevel}`
+	elseif kind == "gold" then
+		return `+{math.floor(level * Config.GoldPerLevel * 100 + 0.5)}% cash from your animals`
+	elseif kind == "nest" then
+		return `{level} extra {if level == 1 then "nest" else "nests"}`
+	elseif kind == "warmer" then
+		return `Eggs hatch {math.floor(level * Config.WarmerPerLevel * 100 + 0.5)}% faster`
+	elseif kind == "quiet" then
+		return `{math.floor(level * Config.QuietPerLevel * 100 + 0.5)}% less noise`
+	elseif kind == "shield" then
+		return `Shield lasts {Config.ShieldSeconds + level * Config.ShieldPerLevel}s`
 	elseif kind == "carry" then
 		local eggs = Config.BaseCarry + level
 		return `Carry {eggs} {if eggs == 1 then "egg" else "eggs"}`
@@ -116,28 +133,29 @@ local function createIndexCard(parent: Instance, order: number, species: Config.
 	local rarityColor = Config.RarityColors[species.rarity]
 	local card = Ui.frame({
 		LayoutOrder = order,
-		BackgroundColor3 = if known then rarityColor:Lerp(Ui.Colors.Card, 0.6) else Ui.Colors.CardShade,
+		BackgroundColor3 = if known then rarityColor:Lerp(Ui.Colors.Card, 0.82) else Ui.Colors.CardShade,
 		Parent = parent,
-	}, { Ui.corner(18), Ui.outline(2), Ui.shine(0.12) })
+	}, { Ui.corner(22), Ui.edge(0.3) })
 	Icons.dragon(species, nil, card, {
 		Size = UDim2.new(1, 0, 0, 104),
 		ImageColor3 = if known then Ui.Colors.White else Color3.fromRGB(24, 22, 38),
 	})
-	Ui.label({
-		Position = UDim2.new(0, 6, 0, 100),
-		Size = UDim2.new(1, -12, 0, 24),
+	Ui.text({
+		Position = UDim2.new(0, 6, 0, 101),
+		Size = UDim2.new(1, -12, 0, 22),
+		TextXAlignment = Enum.TextXAlignment.Center,
 		ZIndex = 2,
 		Text = if known then species.name else "???",
 		Parent = card,
-	}, 1.5)
+	})
 	local pill = Ui.frame({
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 128),
 		Size = UDim2.new(1, -20, 0, 24),
-		BackgroundColor3 = if known then rarityColor else Ui.Colors.Grey,
+		BackgroundColor3 = if known then rarityColor:Lerp(Ui.Colors.Ink, 0.18) else Ui.Colors.Grey,
 		ZIndex = 2,
 		Parent = card,
-	}, { Ui.corner(12), Ui.outline(1.5) })
+	}, { Ui.corner(12) })
 	Ui.label({
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
@@ -158,13 +176,14 @@ local function buildIndex()
 		Size = UDim2.new(1, 0, 0, PROGRESS_HEIGHT),
 		BackgroundColor3 = Ui.Colors.CardShade,
 		Parent = window.body,
-	}, { Ui.corner(18), Ui.outline(2) })
+	}, { Ui.corner(18) })
 	local fill = Ui.frame({
 		Size = UDim2.fromScale(0, 1),
 		BackgroundColor3 = Ui.Colors.Blue,
 		Parent = progress,
 	}, { Ui.corner(18), Ui.shine() })
-	local progressLabel = Ui.label({
+	local progressLabel = Ui.text({
+		TextXAlignment = Enum.TextXAlignment.Center,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.new(1, -24, 0, 22),
@@ -218,14 +237,19 @@ local function buildRebirth()
 			Size = UDim2.new(1, 0, 0, REBIRTH_LINE),
 			BackgroundColor3 = Ui.Colors.Card,
 			Parent = window.body,
-		}, { Ui.corner(16), Ui.edge() })
+		}, { Ui.corner(22), Ui.edge(0.3) })
 		local tile = Ui.frame({
 			Position = UDim2.fromOffset(9, 8),
 			Size = UDim2.fromOffset(50, 50),
-			BackgroundColor3 = color,
+			BackgroundColor3 = color:Lerp(Ui.Colors.White, 0.8),
 			Parent = card,
-		}, { Ui.corner(14), Ui.edge(0.72), Ui.shine(0.25) })
-		Icons.add(icon, tile, { Size = UDim2.fromScale(1, 1), ZIndex = 2 })
+		}, { Ui.corner(16) })
+		Icons.add(icon, tile, {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(0.74, 0.74),
+			ZIndex = 2,
+		})
 		return Ui.text({
 			AnchorPoint = Vector2.new(0, 0.5),
 			Position = UDim2.new(0, 74, 0.5, 0),
@@ -277,7 +301,7 @@ local function buildCodeRow(body: Instance, order: number)
 		Size = UDim2.new(1, -262, 0, 34),
 		BackgroundColor3 = Ui.Colors.CardShade,
 		BorderSizePixel = 0,
-		Font = Enum.Font.FredokaOne,
+		Font = Ui.TextFont,
 		TextSize = 20,
 		TextColor3 = Ui.Colors.Text,
 		PlaceholderText = "Type it here",
@@ -285,7 +309,7 @@ local function buildCodeRow(body: Instance, order: number)
 		Text = "",
 		ClearTextOnFocus = false,
 		Parent = row.card,
-	}, { Ui.corner(12), Ui.outline(1.5) })
+	}, { Ui.corner(14) })
 end
 
 local function buildSettings()
@@ -332,6 +356,8 @@ function Panels.start()
 	DailyPanel.build()
 	FusionPanel.build()
 	ShopPanel.build()
+	TitlePanel.build()
+	DonatePanel.build()
 	local function opener(name: string): () -> ()
 		return function()
 			Windows.toggle(name)
@@ -343,6 +369,8 @@ function Panels.start()
 	Hud.addButton("Shop", "gem", Ui.Colors.Purple, opener("Shop"))
 	Hud.addButton("Daily", "gift", Ui.Colors.Gold, opener("Daily"))
 	Hud.addButton("Fusion", "star", Ui.Colors.Orange, opener("Fusion"))
+	Hud.addButton("Titles", "title", Ui.Colors.Pink, opener("Titles"))
+	Hud.addButton("Donate", "donate", Ui.Colors.Red, opener("Donate"))
 	Hud.addSmallButton("Settings", "gear", Ui.Colors.Card, opener("Settings"))
 end
 

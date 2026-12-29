@@ -23,7 +23,7 @@ local shade: TextButton = Ui.make("TextButton", {
 	Position = UDim2.fromOffset(0, -100),
 	Size = UDim2.new(1, 0, 1, 200),
 	BackgroundColor3 = Ui.Colors.Ink,
-	BackgroundTransparency = 0.4,
+	BackgroundTransparency = 0.6,
 	BorderSizePixel = 0,
 	AutoButtonColor = false,
 	Text = "",
@@ -86,27 +86,27 @@ function Windows.create(name: string, title: string, icon: string, color: Color3
 		BorderSizePixel = 0,
 		Text = "",
 		Parent = Hud.gui,
-	}, { Ui.corner(22), Ui.edge(0.8), Ui.shine(0.18) })
+	}, { Ui.corner(30), Ui.edge(0.2, Ui.Colors.White) })
+	frame.BackgroundTransparency = 0.03
+	Ui.shadow(frame, 34, 0.45)
 	local header = Ui.frame({
 		Size = UDim2.new(1, 0, 0, HEADER),
 		BackgroundTransparency = 1,
 		Parent = frame,
 	})
-	-- A line in the window's colour under the title.
-	Ui.frame({
-		Position = UDim2.new(0, 20, 1, -3),
-		Size = UDim2.new(1, -40, 0, 3),
-		BackgroundColor3 = color,
-		Parent = header,
-	}, { Ui.corner(2) })
 	local tile = Ui.frame({
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 20, 0.5, -2),
 		Size = UDim2.fromOffset(46, 46),
-		BackgroundColor3 = color,
+		BackgroundColor3 = color:Lerp(Ui.Colors.White, 0.8),
 		Parent = header,
-	}, { Ui.corner(12), Ui.shine(0.2), Ui.edge(0.72) })
-	Icons.add(icon, tile, { Size = UDim2.fromScale(1, 1), ZIndex = 3 })
+	}, { Ui.corner(16) })
+	Icons.add(icon, tile, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.74, 0.74),
+		ZIndex = 3,
+	})
 	Ui.text({
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 80, 0.5, -2),
@@ -120,7 +120,7 @@ function Windows.create(name: string, title: string, icon: string, color: Color3
 		Position = UDim2.new(1, -42, 0.5, -1),
 		Size = UDim2.fromOffset(44, 44),
 		Parent = header,
-	}, Ui.Colors.Red, "X", Windows.close)
+	}, Ui.Colors.Card, "✕", Windows.close)
 	local body: ScrollingFrame = Ui.make("ScrollingFrame", {
 		Name = "Body",
 		Position = UDim2.fromOffset(14, HEADER + 8),

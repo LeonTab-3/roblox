@@ -152,14 +152,38 @@ function Decor.stall(parent: Instance, position: Vector3, facing: number, title:
 end
 
 -- The big wooden board for the best players. Returns one label per place.
-function Decor.leaderboard(parent: Instance, origin: CFrame, places: number): { TextLabel }
+local BOARD_TEXT = Enum.Font.BuilderSansExtraBold
+
+local function boardLabel(parent: Instance, name: string, x: number, width: number, y: number, height: number): TextLabel
+	local label = Instance.new("TextLabel")
+	label.Name = name
+	label.Position = UDim2.fromScale(x, y)
+	label.Size = UDim2.fromScale(width, height)
+	label.BackgroundTransparency = 1
+	label.Font = BOARD_TEXT
+	label.TextScaled = true
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.Text = ""
+	label.Parent = parent
+	return label
+end
+
+-- A board with names on the left and numbers on the right.
+function Decor.leaderboard(
+	parent: Instance,
+	origin: CFrame,
+	places: number,
+	heading: string,
+	column: string,
+	accent: Color3
+): { { name: TextLabel, value: TextLabel } }
 	local model = Instance.new("Model")
 	model.Name = "Leaderboard"
 	for _, x in { -13, 13 } do
 		Parts.part(model, {
 			name = "Post",
-			size = Vector3.new(1.6, 24, 1.6),
-			cframe = origin * CFrame.new(x, 12, 0.6),
+			size = Vector3.new(1.6, 26, 1.6),
+			cframe = origin * CFrame.new(x, 13, 0.6),
 			color = DARK_WOOD,
 			material = Enum.Material.Wood,
 		})
@@ -167,41 +191,41 @@ function Decor.leaderboard(parent: Instance, origin: CFrame, places: number): { 
 	local title = Parts.part(model, {
 		name = "Title",
 		size = Vector3.new(28, 4, 1.2),
-		cframe = origin * CFrame.new(0, 23, 0),
+		cframe = origin * CFrame.new(0, 25, 0),
 		color = DARK_WOOD,
 		material = Enum.Material.Wood,
 	})
-	Parts.sign(title, Enum.NormalId.Front, "TOP DRAGON LAIRS", Color3.fromRGB(255, 208, 70))
+	Parts.sign(title, Enum.NormalId.Front, heading, accent)
 	local board = Parts.part(model, {
 		name = "Board",
-		size = Vector3.new(25, 18, 0.8),
-		cframe = origin * CFrame.new(0, 12, 0),
+		size = Vector3.new(26, 20, 0.8),
+		cframe = origin * CFrame.new(0, 13, 0),
 		color = WOOD,
 		material = Enum.Material.WoodPlanks,
 	})
-	local panel = Parts.panel(board, Enum.NormalId.Front, Color3.fromRGB(255, 190, 48))
-	local labels = {}
+	local panel = Parts.panel(board, Enum.NormalId.Front, accent)
+	local head = 0.085
+	local headName = boardLabel(panel, "HeadName", 0.05, 0.5, 0.02, head * 0.8)
+	headName.Text, headName.TextXAlignment, headName.TextColor3 = "NAME", Enum.TextXAlignment.Left, accent
+	local headValue = boardLabel(panel, "HeadValue", 0.6, 0.35, 0.02, head * 0.8)
+	headValue.Text, headValue.TextXAlignment, headValue.TextColor3 = column, Enum.TextXAlignment.Right, accent
+	local rows = {}
+	local height = (0.97 - head) / places
 	for place = 1, places do
-		local label = Instance.new("TextLabel")
-		label.Name = "Place" .. place
-		label.Position = UDim2.fromScale(0.05, 0.03 + (place - 1) * 0.94 / places)
-		label.Size = UDim2.fromScale(0.9, 0.86 / places)
-		label.BackgroundTransparency = 1
-		label.Font = Enum.Font.FredokaOne
-		label.TextScaled = true
-		label.TextXAlignment = Enum.TextXAlignment.Left
-		label.TextColor3 = MEDALS[place] or Color3.new(1, 1, 1)
-		label.Text = `{place}. ...`
-		label.Parent = panel
-		local stroke = Instance.new("UIStroke")
-		stroke.Thickness = 3
-		stroke.Color = Color3.fromRGB(14, 12, 26)
-		stroke.Parent = label
-		table.insert(labels, label)
+		local y = head + 0.01 + (place - 1) * height
+		local name = boardLabel(panel, "Place" .. place, 0.05, 0.56, y, height * 0.86)
+		name.TextXAlignment = Enum.TextXAlignment.Left
+		name.TextColor3 = MEDALS[place] or Color3.new(1, 1, 1)
+		name.Text = `{place}. ...`
+		local value = boardLabel(panel, "Value" .. place, 0.62, 0.33, y, height * 0.86)
+		value.TextXAlignment = Enum.TextXAlignment.Right
+		value.TextColor3 = Color3.fromRGB(130, 240, 150)
+		table.insert(rows, { name = name, value = value })
 	end
 	model.Parent = parent
-	return labels
+	return rows
 end
+
 
 -- Zone themes ------------------------------------------------------------------------------
 

@@ -83,4 +83,13 @@ return {
 			items = { shield = 4, dash = 4, quiet = 4, warmer = 4, feather = 4 },
 		},
 	},
+	-- The donation board. Every Robux counts for the donor list.
+	Donations = {
+		{ id = 3755172247, price = 10 },
+		{ id = 3755172267, price = 50 },
+		{ id = 3755172292, price = 100 },
+		{ id = 3755172316, price = 500 },
+		{ id = 3755172341, price = 1000 },
+		{ id = 3755172375, price = 5000 },
+	},
 }

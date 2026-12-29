@@ -4,6 +4,7 @@
 export type UpgradeKind = "speed" | "carry" | "luck" | "suit"
 
 export type Species = {
+	trait: string?,
 	id: string,
 	name: string,
 	zone: number,
@@ -55,9 +56,11 @@ local function species(
 	income: number,
 	weight: number,
 	color: Color3,
-	accent: Color3
+	accent: Color3,
+	trait: string?
 ): Species
 	return {
+		trait = trait,
 		id = id,
 		name = name,
 		zone = zone,
@@ -98,6 +101,24 @@ Config.SpeciesList = {
 	species("goldgorger", "Goldgorger", 9, "Mythic", 75000000, 70, rgb(255, 208, 58), rgb(172, 28, 58)),
 	species("crownclaw", "Crownclaw", 9, "Secret", 155000000, 25, rgb(214, 40, 76), rgb(255, 214, 90)),
 	species("tinytyrant", "Tiny Tyrant", 9, "Secret", 420000000, 5, rgb(20, 20, 26), rgb(255, 255, 255)),
+	species("emberbun", "Emberbun", 1, "Common", 1.5, 40, rgb(255, 142, 104), rgb(255, 236, 214), "bunny"),
+	species("coalcat", "Coal Cat", 1, "Rare", 11, 1.5, rgb(58, 52, 66), rgb(255, 150, 70), "cat"),
+	species("fernfox", "Fern Fox", 2, "Uncommon", 18, 30, rgb(104, 190, 110), rgb(255, 246, 214), "fox"),
+	species("shellback", "Shellback", 2, "Epic", 120, 1.5, rgb(96, 140, 96), rgb(196, 160, 100), "turtle"),
+	species("gemhorn", "Gemhorn", 3, "Rare", 160, 30, rgb(120, 196, 255), rgb(255, 190, 250), "unicorn"),
+	species("frostfin", "Prism Fin", 3, "Legendary", 1100, 1.5, rgb(70, 230, 210), rgb(190, 120, 255), "fins"),
+	species("bonebun", "Bonebun", 4, "Epic", 1500, 30, rgb(240, 236, 226), rgb(130, 100, 160), "bunny"),
+	species("ghostcat", "Ghost Cat", 4, "Mythic", 10000, 1.5, rgb(170, 255, 220), rgb(60, 60, 90), "cat"),
+	species("cinderfox", "Cinder Fox", 5, "Legendary", 14000, 30, rgb(255, 110, 40), rgb(255, 232, 180), "fox"),
+	species("lavaturtle", "Lava Turtle", 5, "Mythic", 98000, 1.5, rgb(70, 30, 28), rgb(255, 120, 30), "turtle"),
+	species("snowbun", "Snow Bun", 6, "Legendary", 140000, 30, rgb(250, 252, 255), rgb(130, 200, 255), "bunny"),
+	species("aurora", "Aurora", 6, "Secret", 950000, 1.5, rgb(130, 240, 200), rgb(200, 130, 255), "unicorn"),
+	species("voltcat", "Volt Cat", 7, "Mythic", 1300000, 30, rgb(255, 240, 90), rgb(50, 60, 110), "cat"),
+	species("tempest", "Tempest", 7, "Secret", 9000000, 1.5, rgb(60, 200, 255), rgb(255, 255, 255), "fins"),
+	species("nightfox", "Night Fox", 8, "Mythic", 12000000, 30, rgb(70, 40, 110), rgb(120, 255, 240), "fox"),
+	species("starhorn", "Starhorn", 8, "Secret", 85000000, 1.5, rgb(30, 24, 60), rgb(255, 240, 150), "unicorn"),
+	species("royalbun", "Royal Bun", 9, "Secret", 110000000, 30, rgb(255, 224, 120), rgb(190, 30, 80), "bunny"),
+	species("kingturtle", "King Turtle", 9, "Secret", 950000000, 1.5, rgb(30, 150, 120), rgb(255, 208, 70), "turtle"),
 } :: { Species }
 
 local speciesById: { [string]: Species } = {}
@@ -125,9 +146,19 @@ Config.Upgrades = {
 	carry = { name = "Egg Backpack", icon = "🎒", maxLevel = 4, baseCost = 400, growth = 40 },
 	luck = { name = "Lucky Charm", icon = "🍀", maxLevel = 15, baseCost = 250, growth = 2.6 },
 	-- One level per deeper zone; tuned by hand instead of by a curve.
-	suit = { name = "Heat Suit", icon = "🧥", maxLevel = 8, costs = { 600, 60000, 1500000, 25000000, 400000000, 2e10, 7e11, 2.5e13 } },
+	suit = { name = "Heat Suit", icon = "🧥", maxLevel = 8, costs = { 600, 60000, 1500000, 25000000, 550000000, 3e10, 1.1e12, 4.5e13 } },
+	gold = { name = "Golden Touch", icon = "💰", maxLevel = 25, baseCost = 2000, growth = 2.8 },
+	nest = { name = "More Nests", icon = "🪺", maxLevel = 14, baseCost = 1500, growth = 4.2 },
+	warmer = { name = "Incubator", icon = "🥚", maxLevel = 10, baseCost = 800, growth = 3 },
+	quiet = { name = "Soft Steps", icon = "🤫", maxLevel = 8, baseCost = 3000, growth = 3.2 },
+	shield = { name = "Shield Core", icon = "🛡", maxLevel = 6, baseCost = 5000, growth = 4 },
 }
-Config.UpgradeOrder = { "suit", "speed", "carry", "luck" }
+Config.UpgradeOrder = { "suit", "speed", "carry", "luck", "gold", "nest", "warmer", "quiet", "shield" }
+
+Config.GoldPerLevel = 0.05 -- more cash
+Config.WarmerPerLevel = 0.06 -- shorter hatch time
+Config.QuietPerLevel = 0.06 -- less noise
+Config.ShieldPerLevel = 15 -- seconds
 
 Config.BaseWalkSpeed = 18
 Config.SpeedPerLevel = 1.5
@@ -143,7 +174,7 @@ Config.CrackMinSeconds = 0.4
 Config.CrackRange = 34
 
 Config.BaseSlots = 8
-Config.MaxSlots = 16
+Config.MaxSlots = 30
 Config.SellSeconds = 30
 Config.MaxOfflineSeconds = 4 * 60 * 60
 Config.OfflineRate = 0.25
@@ -192,16 +223,16 @@ Config.Dragon = {
 -- The dragon also strikes in its sleep, more often the more restless it is. Every attack marks the
 -- ground first and only hits after `warn` seconds.
 Config.Attacks = {
-	meteor = { fromZone = 1, warn = 1.8, radius = 9 },
+	meteor = { fromZone = 1, warn = 1.8, radius = 10 },
 	slam = { fromZone = 2, warn = 2, halfDepth = 12 },
 	beam = { fromZone = 4, warn = 1.9, halfWidth = 6, halfLength = 60 },
 }
 Config.AttackOrder = { "meteor", "slam", "beam" }
 Config.AttackSecondsCalm = 9 -- pause between two attacks with an empty wake meter
 Config.AttackSecondsRestless = 3.5 -- and with a full one
-Config.MaxMeteors = 7
+Config.MaxMeteors = 9
 
-Config.NestsPerZone = 8
+Config.NestsPerZone = 10
 Config.NestRespawnMin = 6
 Config.NestRespawnMax = 14
 

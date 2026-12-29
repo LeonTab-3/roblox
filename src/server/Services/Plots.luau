@@ -21,7 +21,7 @@ local CRACK_RANGE_SLACK = 6
 local ANNOUNCED_RARITIES = { Mythic = true, Secret = true }
 local ANNOUNCED_MUTATIONS = { inferno = true, rainbow = true }
 
-type Shown = { slot: number, key: string, model: Model }
+type Shown = { key: string, model: Model, position: Vector3 }
 type Plot = {
 	view: PlotBuilder.View,
 	owner: Player?,
@@ -30,7 +30,7 @@ type Plot = {
 	shieldReadyAt: number,
 }
 
-local FASTEST_BOOSTS = 1.7 -- potion and pass together, also when the potion ended on the way
+local FASTEST_BOOSTS = 2 -- potion, pass and title together, also when the potion ended on the way
 
 local Plots = {}
 
@@ -85,21 +85,7 @@ function Plots.free(player: Player)
 	plot.view.cashLabel.Text = ""
 	plot.view.shieldLabel.Text = ""
 	PlotBuilder.setShield(plot.view, false)
-	PlotBuilder.setSlots(plot.view, 0)
 	plotByPlayer[player] = nil
-end
-
-local function firstFreeSlot(plot: Plot): number?
-	local used = {}
-	for _, shown in plot.shown do
-		used[shown.slot] = true
-	end
-	for slot = 1, Config.MaxSlots do
-		if not used[slot] then
-			return slot
-		end
-	end
-	return nil
 end
 
 -- The best dragon walks along with its owner. Clients draw it from this attribute.
@@ -120,38 +106,40 @@ function Plots.render(player: Player)
 		return
 	end
 	local stolen = Carry.stolenFrom(player)
+	-- Dragons from older saves have no place yet.
+	for _, pet in session.profile.pets do
+		if not pet.spot then
+			local spot = Layout.freeSpot(nil, Profile.takenSpots(session.profile))
+			PlayerData.set(session, Profile.placePet(session.profile, pet.id, spot))
+		end
+	end
 	local wanted: { [number]: string } = {}
 	for _, pet in session.profile.pets do
 		local status = if stolen[pet.id] then "stolen" elseif pet.hatchAt then "egg" else "pet"
-		wanted[pet.id] = `{pet.species}/{pet.mutation}/{status}`
+		local spot = pet.spot :: Profile.Spot
+		wanted[pet.id] = `{pet.species}/{pet.mutation}/{status}/{spot.x}/{spot.z}`
 	end
 	for id, shown in plot.shown do
 		if wanted[id] ~= shown.key then
 			shown.model:Destroy()
-			if not wanted[id] then
-				plot.shown[id] = nil
-			end
+			plot.shown[id] = nil
 		end
 	end
 	for _, pet in session.profile.pets do
-		local existing = plot.shown[pet.id]
-		if existing and existing.key == wanted[pet.id] then
+		if plot.shown[pet.id] then
 			continue
 		end
-		local slot = if existing then existing.slot else firstFreeSlot(plot)
-		if slot then
-			local model = PlotBuilder.showPet(plot.view, slot, player, pet, stolen[pet.id] == true, {
-				sell = function(by)
-					Plots.sell(by, player, pet.id)
-				end,
-				steal = function(by)
-					Plots.steal(by, player, pet.id)
-				end,
-			})
-			plot.shown[pet.id] = { slot = slot, key = wanted[pet.id], model = model }
-		end
+		local model = PlotBuilder.showPet(plot.view, pet.spot :: Profile.Spot, player, pet, stolen[pet.id] == true, {
+			sell = function(by)
+				Plots.sell(by, player, pet.id)
+			end,
+			steal = function(by)
+				Plots.steal(by, player, pet.id)
+			end,
+		})
+		local world = Layout.plotToWorld(plot.view.index, pet.spot :: Profile.Spot)
+		plot.shown[pet.id] = { key = wanted[pet.id], model = model, position = Vector3.new(world.x, 1.5, world.z) }
 	end
-	PlotBuilder.setSlots(plot.view, Profile.slots(session.profile))
 	local crown = if session.passes.vip then "👑 " else ""
 	PlotBuilder.setOwner(plot.view, crown .. player.DisplayName, session.profile.rebirths)
 	player:SetAttribute("Companion", companionOf(session.profile))
@@ -179,7 +167,7 @@ function Plots.crack(player: Player, petId: number)
 	if not plot or not session or not root or not shown then
 		return
 	end
-	if (root.Position - plot.view.pedestals[shown.slot].Position).Magnitude > Config.CrackRange + CRACK_RANGE_SLACK then
+	if (root.Position - shown.position).Magnitude > Config.CrackRange + CRACK_RANGE_SLACK then
 		return
 	end
 	local profile = Profile.crack(session.profile, petId, os.time())
@@ -218,7 +206,7 @@ function Plots.steal(thief: Player, victim: Player, petId: number)
 	if thief == victim or not PlayerData.get(thief) or not plot or not root or not shown then
 		return
 	end
-	local pedestal = plot.view.pedestals[shown.slot].Position
+	local pedestal = shown.position
 	if (root.Position - pedestal).Magnitude > STEAL_RANGE then
 		return
 	end
@@ -243,8 +231,10 @@ local function finishTheft(thief: Player, session: PlayerData.Session)
 		return
 	end
 	PlayerData.set(victimSession, Profile.removePet(victimSession.profile, pet.id))
-	local profile, result = Profile.addPet(session.profile, pet, Carry.stolenFrom(thief))
-	PlayerData.set(session, Profile.discover(profile, pet.species))
+	local moved: Profile.Pet = table.clone(pet)
+	moved.spot = nil -- it gets a free place in its new home
+	local profile, result = Profile.addPet(session.profile, moved, Carry.stolenFrom(thief))
+	PlayerData.set(session, Profile.count(Profile.discover(profile, pet.species), "stolen", 1))
 	Plots.render(theft.victim) -- the pet left the profile after endTheft drew it
 	Plots.render(thief)
 	Net.notify(theft.victim, `{thief.DisplayName} got away with your {petName(pet)}!`, "bad", "alarm")
@@ -258,29 +248,6 @@ local function finishTheft(thief: Player, session: PlayerData.Session)
 	end)
 end
 
-local function deliverEggs(player: Player, session: PlayerData.Session)
-	local eggs = Carry.takeEggs(player)
-	for _, egg in eggs do
-		local species = Config.SpeciesById[egg.species]
-		local pet: Profile.Pet = {
-			id = 0,
-			species = egg.species,
-			mutation = egg.mutation,
-			hatchAt = os.time() + Config.Zones[species.zone].hatchSeconds,
-		}
-		local profile, result = Profile.addPet(session.profile, pet, Carry.stolenFrom(player))
-		PlayerData.set(session, profile)
-		if result.kind == "added" then
-			Net.notify(player, `{petName(pet)} egg is hatching!`, "good", "deliver")
-		else
-			local sold = petName(result.sold :: Profile.Pet)
-			Net.notify(player, `Base full: sold {sold} for {Format.cash(result.cash)}`, "info", "collect")
-		end
-	end
-	Daily.track(player, "deliver", #eggs)
-	Plots.render(player)
-end
-
 local function isNear(position: Vector3, index: number, pad: Layout.Point): boolean
 	local world = Layout.plotToWorld(index, pad)
 	return Vector2.new(position.X - world.x, position.Z - world.z).Magnitude <= Layout.PadRadius
@@ -291,9 +258,9 @@ local function raiseShield(player: Player, plot: Plot)
 	if now < plot.shieldReadyAt then
 		return
 	end
-	plot.shieldUntil = now + Config.ShieldSeconds
+	plot.shieldUntil = now + Profile.shieldSeconds((PlayerData.get(player) :: PlayerData.Session).profile)
 	plot.shieldReadyAt = plot.shieldUntil + Config.ShieldCooldown
-	Net.notify(player, `Shield up for {Config.ShieldSeconds}s!`, "good", "deliver")
+	Net.notify(player, `Shield up for {math.floor(plot.shieldUntil - now)}s!`, "good", "deliver")
 end
 
 -- A teleporter has to stand in their base until the walk would have been over, so stealing by
@@ -310,6 +277,58 @@ local function haveAllWalkedHome(session: PlayerData.Session, position: Vector3,
 		end
 	end
 	return true
+end
+
+local function hatchSeconds(profile: Profile.Profile, species: Config.Species): number
+	local warmer = 1 - (profile.upgrades.warmer or 0) * Config.WarmerPerLevel
+	return math.ceil(Config.Zones[species.zone].hatchSeconds * warmer)
+end
+
+local function placeEgg(player: Player, session: PlayerData.Session, wish: Profile.Spot)
+	local egg = Carry.takeEgg(player)
+	if not egg then
+		return
+	end
+	local species = Config.SpeciesById[egg.species]
+	local pet: Profile.Pet = {
+		id = 0,
+		species = egg.species,
+		mutation = egg.mutation,
+		hatchAt = os.time() + hatchSeconds(session.profile, species),
+		spot = Layout.freeSpot(wish, Profile.takenSpots(session.profile)),
+	}
+	local profile, result = Profile.addPet(session.profile, pet, Carry.stolenFrom(player))
+	PlayerData.set(session, Profile.count(profile, "delivered", 1))
+	if result.kind == "added" then
+		Net.notify(player, `{petName(pet)} egg is hatching!`, "good", "deliver")
+	else
+		local sold = petName(result.sold :: Profile.Pet)
+		Net.notify(player, `Base full: sold {sold} for {Format.cash(result.cash)}`, "info", "collect")
+	end
+	Daily.track(player, "deliver", 1)
+	Plots.render(player)
+end
+
+-- A tap on the own floor: moves a dragon there, or puts down the next carried egg.
+function Plots.place(player: Player, x: number, z: number, petId: number?)
+	local plot, session, root = plotByPlayer[player], PlayerData.get(player), Carry.root(player)
+	if not plot or not session or not root or x ~= x or z ~= z then
+		return
+	end
+	local index, position = plot.view.index, root.Position
+	if not Layout.isInPlot(index, position.X, position.Z) or not Layout.isInPlot(index, x, z) then
+		return
+	end
+	local wish = Layout.worldToPlot(index, x, z)
+	if petId then
+		if Profile.findPet(session.profile, petId) and not Carry.stolenFrom(player)[petId] then
+			local spot = Layout.freeSpot(wish, Profile.takenSpots(session.profile, petId))
+			PlayerData.set(session, Profile.placePet(session.profile, petId, spot))
+			Plots.render(player)
+		end
+	elseif Carry.eggCount(player) > 0 and haveAllWalkedHome(session, position, Carry.eggs(player)) then
+		placeEgg(player, session, wish)
+	end
 end
 
 -- Position checks for everyone's own base, a few times per second.
@@ -339,9 +358,6 @@ function Plots.step()
 		end
 		if theft and hasWalkedHome(session, position, theft) then
 			finishTheft(player, session)
-		end
-		if Carry.eggCount(player) > 0 and haveAllWalkedHome(session, position, Carry.eggs(player)) then
-			deliverEggs(player, session)
 		end
 		if isNear(position, index, Layout.CollectPad) then
 			collectCash(player, session)
@@ -385,7 +401,7 @@ function Plots.tick(dt: number)
 			continue
 		end
 		local known = session.profile.index
-		local luck = Profile.luck(session.profile) * BloodMoon.luck()
+		local luck = (Profile.luck(session.profile) + (session.titleBonus.luck or 0)) * BloodMoon.luck()
 		local profile, hatched = Profile.hatchReady(session.profile, os.time(), luck, function()
 			return random:NextNumber()
 		end)
@@ -394,6 +410,10 @@ function Plots.tick(dt: number)
 			PlayerData.set(session, (Profile.collect(session.profile)))
 		end
 		for _, pet in hatched do
+			PlayerData.set(session, Profile.count(session.profile, "hatched", 1))
+			if pet.mutation then
+				PlayerData.set(session, Profile.count(session.profile, "mutated", 1))
+			end
 			announceHatch(player, pet, not known[pet.species])
 			Daily.track(player, "hatch", 1)
 			if pet.mutation then

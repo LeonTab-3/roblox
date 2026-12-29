@@ -29,7 +29,7 @@ local function createDay(parent: Instance, day: number): Day
 		Size = UDim2.fromOffset(DAY_WIDTH, 84),
 		BackgroundColor3 = Ui.Colors.CardShade,
 		Parent = parent,
-	}, { Ui.corner(14), Ui.outline(2), Ui.shine(0.12) })
+	}, { Ui.corner(18), Ui.edge(0.3) })
 	Icons.add(if day == #Config.Gifts then "gift" else "coin", tile, {
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 18),
@@ -43,12 +43,13 @@ local function createDay(parent: Instance, day: number): Day
 		ZIndex = 2,
 		Parent = tile,
 	})
-	local amount = Ui.label({
+	local amount = Ui.text({
 		Position = UDim2.new(0, 3, 1, -23),
-		Size = UDim2.new(1, -6, 0, 18),
+		Size = UDim2.new(1, -6, 0, 17),
+		TextXAlignment = Enum.TextXAlignment.Center,
 		ZIndex = 3,
 		Parent = tile,
-	}, 1.5)
+	})
 	return { tile = tile, amount = amount }
 end
 
@@ -59,7 +60,7 @@ local function buildGiftCard(body: Instance): (any) -> ()
 		Size = UDim2.new(1, 0, 0, GIFT_HEIGHT),
 		BackgroundColor3 = Ui.Colors.Card,
 		Parent = body,
-	}, { Ui.corner(16), Ui.edge() })
+	}, { Ui.corner(22), Ui.edge(0.3) })
 	local title = Ui.text({
 		Position = UDim2.fromOffset(16, 16),
 		Size = UDim2.new(1, -190, 0, 28),
@@ -95,8 +96,8 @@ local function buildGiftCard(body: Instance): (any) -> ()
 				then "DONE"
 				else Format.cash(Rewards.amount(Config.Gifts[day], state.income))
 			entry.tile.BackgroundColor3 = if isTaken
-				then Ui.Colors.Green
-				elseif day == today then Ui.Colors.Gold
+				then Ui.Colors.Green:Lerp(Ui.Colors.White, 0.7)
+				elseif day == today then Ui.Colors.Gold:Lerp(Ui.Colors.White, 0.55)
 				else Ui.Colors.CardShade
 		end
 	end
@@ -115,7 +116,7 @@ local function createQuestRow(body: Instance, order: number, quest: any): QuestR
 		Size = UDim2.new(1, -262, 0, 20),
 		BackgroundColor3 = Ui.Colors.CardShade,
 		Parent = row.card,
-	}, { Ui.corner(10), Ui.outline(1.5) })
+	}, { Ui.corner(10) })
 	local fill = Ui.frame({
 		BackgroundColor3 = Ui.Colors.Green,
 		Parent = track,

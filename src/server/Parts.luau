@@ -63,7 +63,7 @@ local function signLine(parent: Instance, text: string, color: Color3, top: numb
 	label.Position = UDim2.fromScale(0.05, top)
 	label.Size = UDim2.fromScale(0.9, height)
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.FredokaOne
+	label.Font = Enum.Font.BuilderSansExtraBold
 	label.TextScaled = true
 	label.TextColor3 = color
 	label.Text = text

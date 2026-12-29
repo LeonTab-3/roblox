@@ -19,15 +19,20 @@ function Rows.create(parent: Instance, order: number, icon: string?, tileColor: 
 		Size = UDim2.new(1, 0, 0, Rows.Height),
 		BackgroundColor3 = Ui.Colors.Card,
 		Parent = parent,
-	}, { Ui.corner(16), Ui.edge() })
+	}, { Ui.corner(22), Ui.edge(0.3) })
 	local tile = Ui.frame({
 		Position = UDim2.fromOffset(10, 10),
 		Size = UDim2.fromOffset(68, 68),
-		BackgroundColor3 = tileColor,
+		BackgroundColor3 = tileColor:Lerp(Ui.Colors.White, 0.78),
 		Parent = card,
-	}, { Ui.corner(16), Ui.edge(0.72), Ui.shine(0.25) })
+	}, { Ui.corner(20) })
 	if icon then
-		Icons.add(icon, tile, { Size = UDim2.fromScale(1, 1), ZIndex = 2 })
+		Icons.add(icon, tile, {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(0.72, 0.72),
+			ZIndex = 2,
+		})
 	end
 	local title = Ui.text({
 		Position = UDim2.fromOffset(92, 10),
@@ -43,7 +48,7 @@ function Rows.create(parent: Instance, order: number, icon: string?, tileColor: 
 	local button = Ui.button({
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -12, 0.5, 0),
-		Size = UDim2.fromOffset(140, 60),
+		Size = UDim2.fromOffset(140, 52),
 		Parent = card,
 	}, Ui.Colors.Green, "", onClick)
 	return { card = card, tile = tile, title = title, detail = detail, button = button }

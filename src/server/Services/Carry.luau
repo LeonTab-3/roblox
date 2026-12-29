@@ -109,6 +109,20 @@ function Carry.takeEggs(player: Player): { Egg }
 	return eggs
 end
 
+-- The egg on top, for putting it down. The others stay on the head.
+function Carry.takeEgg(player: Player): Egg?
+	local load = loadOf(player)
+	local egg = table.remove(load.eggs)
+	if egg then
+		local visual = table.remove(load.visuals)
+		if visual then
+			visual:Destroy()
+		end
+		Carry.refresh(player)
+	end
+	return egg
+end
+
 function Carry.startTheft(thief: Player, victim: Player, pet: Profile.Pet, from: Layout.Point)
 	loadOf(thief).theft = { victim = victim, petId = pet.id, startedAt = os.clock(), from = from }
 	show(thief, Models.dragonling(Config.SpeciesById[pet.species], pet.mutation), 2.8)

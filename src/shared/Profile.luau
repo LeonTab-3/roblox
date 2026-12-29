@@ -4,8 +4,11 @@
 
 local Config = require(script.Parent.Config)
 local Items = require(script.Parent.Items)
+local Layout = require(script.Parent.Layout)
 
-export type Pet = { id: number, species: string, mutation: string?, hatchAt: number? }
+-- `spot` is where it stands in the base, relative to the middle of the plot.
+export type Spot = { x: number, z: number }
+export type Pet = { id: number, species: string, mutation: string?, hatchAt: number?, spot: Spot? }
 
 export type Quest = { id: string, progress: number, claimed: boolean }
 
@@ -26,6 +29,9 @@ export type Profile = {
 	items: { [string]: number }, -- helpers from the shop
 	trails: { [string]: boolean },
 	trail: string, -- the one being worn, or ""
+	stats: { [string]: number }, -- counters that unlock titles
+	title: string, -- the one being worn, or ""
+	donated: number, -- Robux given on the donation board
 	lastSeen: number,
 }
 
@@ -47,13 +53,27 @@ function Profile.defaultSettings(): { [string]: boolean }
 	return { music = true, effects = true }
 end
 
+function Profile.noUpgrades(): { [string]: number }
+	local upgrades = {}
+	for kind in Config.Upgrades :: any do
+		upgrades[kind] = 0
+	end
+	return upgrades
+end
+
+function Profile.startingUpgrades(profile: Profile): { [string]: number }
+	local upgrades = Profile.noUpgrades()
+	upgrades.nest = profile.upgrades.nest or 0
+	return upgrades
+end
+
 function Profile.new(now: number): Profile
 	return {
 		version = VERSION,
 		cash = 0,
 		pending = 0,
 		rebirths = 0,
-		upgrades = { speed = 0, carry = 0, luck = 0, suit = 0 },
+		upgrades = Profile.noUpgrades(),
 		pets = {},
 		nextPetId = 1,
 		index = {},
@@ -65,6 +85,9 @@ function Profile.new(now: number): Profile
 		items = {},
 		trails = {},
 		trail = "",
+		stats = {},
+		title = "",
+		donated = 0,
 		lastSeen = now,
 	}
 end
@@ -74,6 +97,27 @@ local function cleanNumber(value: any, fallback: number, max: number): number
 		return fallback
 	end
 	return math.min(value, max)
+end
+
+local function cleanSpot(raw: any): Spot?
+	local limit = Layout.PlotSize / 2
+	if type(raw) ~= "table" or type(raw.x) ~= "number" or type(raw.z) ~= "number" then
+		return nil
+	end
+	if not (math.abs(raw.x) <= limit and math.abs(raw.z) <= limit) then
+		return nil
+	end
+	return { x = raw.x, z = raw.z }
+end
+
+local function cleanStats(raw: any): { [string]: number }
+	local stats = {}
+	for key, value in if type(raw) == "table" then raw else {} do
+		if type(key) == "string" then
+			stats[key] = math.floor(cleanNumber(value, 0, 2 ^ 50))
+		end
+	end
+	return stats
 end
 
 local function cleanPets(raw: any): ({ Pet }, number)
@@ -94,6 +138,7 @@ local function cleanPets(raw: any): ({ Pet }, number)
 			species = pet.species,
 			mutation = if Config.MutationById[pet.mutation or ""] then pet.mutation else nil,
 			hatchAt = if type(pet.hatchAt) == "number" then pet.hatchAt else nil,
+			spot = cleanSpot(pet.spot),
 		})
 	end
 	return pets, highest
@@ -166,6 +211,9 @@ function Profile.fromSave(raw: any, now: number): Profile
 		items = Items.cleanCounts(raw.items),
 		trails = Items.cleanTrails(raw.trails),
 		trail = if type(raw.trail) == "string" and Items.TrailById[raw.trail] then raw.trail else "",
+		stats = cleanStats(raw.stats),
+		title = if type(raw.title) == "string" then raw.title else "",
+		donated = math.floor(cleanNumber(raw.donated, 0, 2 ^ 50)),
 		cash = cleanNumber(raw.cash, 0, math.huge),
 		pending = cleanNumber(raw.pending, 0, math.huge),
 		rebirths = math.floor(cleanNumber(raw.rebirths, 0, 1000)),
@@ -181,7 +229,7 @@ end
 -- Derived values ---------------------------------------------------------------------------
 
 function Profile.slots(profile: Profile): number
-	return math.min(Config.MaxSlots, Config.BaseSlots + profile.rebirths)
+	return math.min(Config.MaxSlots, Config.BaseSlots + profile.rebirths + (profile.upgrades.nest or 0))
 end
 
 function Profile.carryCapacity(profile: Profile, bonus: number): number
@@ -192,6 +240,10 @@ function Profile.walkSpeed(profile: Profile, eggsCarried: number, isThief: boole
 	local speed = Config.BaseWalkSpeed + profile.upgrades.speed * Config.SpeedPerLevel
 	local slowed = speed * (1 - math.min(0.4, eggsCarried * Config.CarrySlowdownPerEgg))
 	return if isThief then slowed * Config.ThiefSpeedMultiplier else slowed
+end
+
+function Profile.shieldSeconds(profile: Profile): number
+	return Config.ShieldSeconds + (profile.upgrades.shield or 0) * Config.ShieldPerLevel
 end
 
 function Profile.luck(profile: Profile): number
@@ -233,7 +285,8 @@ function Profile.incomePerSecond(profile: Profile, multiplier: number): number
 		total += Profile.petIncome(pet)
 	end
 	local indexBonus = 1 + Profile.completeZones(profile.index) * Config.IndexZoneBonus
-	return total * (1 + profile.rebirths * Config.RebirthBonus) * indexBonus * multiplier
+	local golden = 1 + (profile.upgrades.gold or 0) * Config.GoldPerLevel
+	return total * (1 + profile.rebirths * Config.RebirthBonus) * indexBonus * golden * multiplier
 end
 
 function Profile.findPet(profile: Profile, petId: number): Pet?
@@ -387,7 +440,7 @@ function Profile.hatchReady(
 		if pet.hatchAt and pet.hatchAt <= now then
 			-- Pets keep the mutation they had, so a stolen egg cannot be re-rolled.
 			local mutation = pet.mutation or Profile.rollMutation(luck, random())
-			local born: Pet = { id = pet.id, species = pet.species, mutation = mutation }
+			local born: Pet = { id = pet.id, species = pet.species, mutation = mutation, spot = pet.spot }
 			index[pet.species] = true
 			table.insert(hatched, born)
 			table.insert(pets, born)
@@ -503,11 +556,12 @@ function Profile.fuse(
 	if not result then
 		return profile, nil
 	end
-	local used, rest = 0, {}
+	local used, rest, spot = 0, {}, nil :: Spot?
 	for _, pet in profile.pets do
 		local isEqual = pet.species == species and pet.mutation == mutation
 		if used < Config.FusionCount and isEqual and not pet.hatchAt and not locked[pet.id] then
 			used += 1
+			spot = spot or pet.spot
 		else
 			table.insert(rest, pet)
 		end
@@ -515,9 +569,47 @@ function Profile.fuse(
 	if used < Config.FusionCount then
 		return profile, nil
 	end
-	local born: Pet = { id = profile.nextPetId, species = species, mutation = result }
+	-- The new dragon stands where the first of the old ones stood.
+	local born: Pet = { id = profile.nextPetId, species = species, mutation = result, spot = spot }
 	table.insert(rest, born)
 	return with(profile, { pets = rest, nextPetId = profile.nextPetId + 1 }), born
+end
+
+function Profile.placePet(profile: Profile, petId: number, spot: Spot): Profile
+	local pet = Profile.findPet(profile, petId)
+	if not pet then
+		return profile
+	end
+	local moved: Pet = table.clone(pet)
+	moved.spot = { x = spot.x, z = spot.z }
+	local pets = table.clone(profile.pets)
+	pets[table.find(pets, pet) :: number] = moved
+	return with(profile, { pets = pets })
+end
+
+-- Where the other eggs and dragons stand.
+function Profile.takenSpots(profile: Profile, exceptId: number?): { Spot }
+	local spots = {}
+	for _, pet in profile.pets do
+		if pet.spot and pet.id ~= exceptId then
+			table.insert(spots, pet.spot)
+		end
+	end
+	return spots
+end
+
+function Profile.count(profile: Profile, stat: string, amount: number): Profile
+	local stats = table.clone(profile.stats)
+	stats[stat] = (stats[stat] or 0) + amount
+	return with(profile, { stats = stats })
+end
+
+function Profile.setTitle(profile: Profile, title: string): Profile
+	return with(profile, { title = title })
+end
+
+function Profile.addDonation(profile: Profile, robux: number): Profile
+	return with(profile, { donated = profile.donated + robux })
 end
 
 function Profile.setSetting(profile: Profile, key: string, enabled: boolean): Profile
@@ -547,7 +639,8 @@ function Profile.rebirth(profile: Profile): (Profile, boolean)
 		cash = 0,
 		pending = 0,
 		rebirths = profile.rebirths + 1,
-		upgrades = { speed = 0, carry = 0, luck = 0, suit = 0 },
+		-- The nests stay: the dragons in them stay too.
+		upgrades = Profile.startingUpgrades(profile),
 	}),
 		true
 end

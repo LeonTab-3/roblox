@@ -11,6 +11,7 @@ local Format = require(ReplicatedStorage.Shared.Format)
 local Models = require(ReplicatedStorage.Shared.Models)
 
 local Juice = require(script.Parent.Juice)
+local Placement = require(script.Parent.Placement)
 local Sounds = require(script.Parent.Sounds)
 local Ui = require(script.Parent.Ui)
 local Windows = require(script.Parent.Windows)
@@ -35,7 +36,13 @@ local tapCount = 0
 -- Owners see "Sell", everyone else sees "Steal". The server checks both again.
 local function setUpPrompt(prompt: ProximityPrompt)
 	local ownerId = prompt:GetAttribute("OwnerId")
-	if ownerId then
+	if prompt.Name == "MovePrompt" then
+		prompt.Enabled = ownerId == player.UserId
+		prompt.Triggered:Connect(function()
+			local model = prompt:FindFirstAncestorOfClass("Model") :: Model
+			Placement.move(model:GetAttribute("PetId") :: number)
+		end)
+	elseif ownerId then
 		prompt.Enabled = (ownerId == player.UserId) == (prompt.Name == "SellPrompt")
 	elseif prompt.Name == "StallPrompt" then
 		prompt.Triggered:Connect(function()

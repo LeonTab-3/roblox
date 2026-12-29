@@ -19,8 +19,9 @@ local player = Players.LocalPlayer
 local world = ReplicatedStorage:WaitForChild("WorldState")
 
 local REFERENCE_HEIGHT = 720
-local TILE = 82
-local TILE_GAP = 10
+local TILE = 78
+local TILE_GAP = 12
+local SIDE_ROWS = 4
 local COUNT_SPEED = 0.18 -- share of the difference the cash counter closes per frame
 
 local Hud = {}
@@ -57,7 +58,8 @@ local meterFrame = Ui.frame({
 	Size = UDim2.fromOffset(420, 44),
 	BackgroundColor3 = Ui.Colors.Window,
 	Parent = gui,
-}, { Ui.corner(20), Ui.outline(2.5), Ui.shine(0.18) })
+}, { Ui.corner(22), Ui.edge(0.2, Ui.Colors.White) })
+Ui.shadow(meterFrame, 14, 0.6)
 local meterTrack = Ui.frame({
 	Position = UDim2.fromOffset(5, 5),
 	Size = UDim2.new(1, -10, 1, -10),
@@ -68,8 +70,9 @@ local meterFill = Ui.frame({
 	Size = UDim2.fromScale(0, 1),
 	BackgroundColor3 = Ui.Colors.Green,
 	Parent = meterTrack,
-}, { Ui.corner(15), Ui.shine(0.2) })
-local meterLabel = Ui.label({
+}, { Ui.corner(17), Ui.shine(0.14) })
+local meterLabel = Ui.text({
+	TextXAlignment = Enum.TextXAlignment.Center,
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.new(0.5, 16, 0.5, 0),
 	Size = UDim2.new(1, -76, 0, 23),
@@ -83,7 +86,7 @@ local dragonBadge = Ui.frame({
 	BackgroundColor3 = Ui.Colors.Window,
 	ZIndex = 4,
 	Parent = meterFrame,
-}, { Ui.corner(31), Ui.outline(2.5) })
+}, { Ui.corner(31), Ui.edge(0.2, Ui.Colors.White) })
 Icons.dragon(Config.SpeciesById.magmaw, nil, dragonBadge, { Size = UDim2.fromScale(1, 1), ZIndex = 5 })
 
 local moonFrame = Ui.frame({
@@ -91,9 +94,9 @@ local moonFrame = Ui.frame({
 	AnchorPoint = Vector2.new(0.5, 0),
 	Position = UDim2.new(0.5, 0, 0, 58),
 	Size = UDim2.fromOffset(230, 28),
-	BackgroundColor3 = Color3.fromRGB(92, 58, 132),
+	BackgroundColor3 = Color3.fromRGB(104, 84, 180),
 	Parent = gui,
-}, { Ui.corner(14), Ui.outline(2), Ui.shine(0.2) })
+}, { Ui.corner(14), Ui.edge(0.5, Ui.Colors.White), Ui.shine(0.2) })
 Icons.add("moon", moonFrame, { Position = UDim2.fromOffset(2, 0), Size = UDim2.fromOffset(28, 28) })
 local moonLabel = Ui.label({
 	AnchorPoint = Vector2.new(0, 0.5),
@@ -135,7 +138,7 @@ local function updateMoon(now: number)
 		moonFrame.BackgroundColor3 = Ui.Colors.Red
 		moonLabel.Text = `{Config.BloodMoonLuck}x MUTATIONS! {Format.duration(activeUntil - now)}`
 	else
-		moonFrame.BackgroundColor3 = Color3.fromRGB(88, 54, 104)
+		moonFrame.BackgroundColor3 = Color3.fromRGB(104, 84, 180)
 		moonLabel.Text = `Blood Moon in {Format.duration(nextAt - now)}`
 	end
 end
@@ -155,21 +158,21 @@ local cashPill = Ui.frame({
 	Size = UDim2.fromOffset(200, 46),
 	BackgroundColor3 = Ui.Colors.Window,
 	Parent = cashFrame,
-}, { Ui.corner(23), Ui.outline(2.5), Ui.shine(0.1) })
+}, { Ui.corner(23), Ui.edge(0.2, Ui.Colors.White) })
+Ui.shadow(cashPill, 12, 0.65)
 local cashIcon = Icons.add("coin", cashFrame, {
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.fromOffset(28, 27),
-	Size = UDim2.fromOffset(62, 62),
+	Size = UDim2.fromOffset(54, 54),
 	ZIndex = 3,
 })
-local cashLabel = Ui.label({
+local cashLabel = Ui.text({
 	Position = UDim2.fromOffset(44, 6),
 	Size = UDim2.new(1, -58, 1, -12),
 	TextXAlignment = Enum.TextXAlignment.Left,
-	TextColor3 = Ui.Colors.Gold,
 	Text = "$0",
 	Parent = cashPill,
-}, 2)
+})
 
 local function chip(x: number, width: number, color: Color3): TextLabel
 	local frame = Ui.frame({
@@ -177,7 +180,7 @@ local function chip(x: number, width: number, color: Color3): TextLabel
 		Size = UDim2.fromOffset(width, 28),
 		BackgroundColor3 = color,
 		Parent = cashFrame,
-	}, { Ui.corner(14), Ui.outline(2), Ui.shine() })
+	}, { Ui.corner(14), Ui.edge(0.5, Ui.Colors.White), Ui.shine() })
 	return Ui.label({
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
@@ -213,7 +216,8 @@ local hintFrame = Ui.frame({
 	Size = UDim2.fromOffset(440, 44),
 	BackgroundColor3 = Ui.Colors.Window,
 	Parent = gui,
-}, { Ui.corner(22), Ui.outline(2.5), Ui.shine(0.1) })
+}, { Ui.corner(22), Ui.edge(0.2, Ui.Colors.White) })
+Ui.shadow(hintFrame, 12, 0.65)
 local hintLabel = Ui.text({
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.fromScale(0.5, 0.5),
@@ -240,9 +244,9 @@ local function chooseHint(state: any): string
 	elseif player:GetAttribute("Overheating") then
 		return "🥵 Too hot! You need a better Heat Suit"
 	elseif eggs >= state.capacity then
-		return "🏠 Backpack full! Bring your eggs home"
+		return "🏠 Backpack full! Go home and place your eggs"
 	elseif eggs > 0 then
-		return `🥚 {eggs}/{state.capacity} eggs. Grab more or run home`
+		return `🥚 {eggs}/{state.capacity} eggs. Grab more, or place them in your base`
 	elseif state.petCount == 0 then
 		return "🥚 Run into the canyon and grab an egg!"
 	elseif state.hatching > 0 then
@@ -287,8 +291,8 @@ end
 local sideBar = Ui.frame({
 	Name = "SideBar",
 	AnchorPoint = Vector2.new(0, 0.5),
-	Position = UDim2.new(0, 14, 0.42, 0),
-	Size = UDim2.fromOffset(TILE * 2 + TILE_GAP, TILE * 3 + TILE_GAP * 2),
+	Position = UDim2.new(0, 14, 0.56, 0),
+	Size = UDim2.fromOffset(TILE * 2 + TILE_GAP, TILE * SIDE_ROWS + TILE_GAP * (SIDE_ROWS - 1)),
 	BackgroundTransparency = 1,
 	Parent = gui,
 }, {
@@ -311,21 +315,31 @@ function Hud.addButton(name: string, icon: string, color: Color3, onClick: () ->
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromScale(1, 1),
 		Parent = holder,
-	}, color, nil, onClick)
+	}, Ui.Colors.Card, nil, onClick)
 	Icons.add(icon, button.face, {
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 1),
-		Size = UDim2.fromOffset(56, 56),
+		Position = UDim2.new(0.5, 0, 0, 9),
+		Size = UDim2.fromOffset(42, 42),
 		ZIndex = 3,
 	})
-	Ui.label({
+	Ui.text({
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -3),
-		Size = UDim2.new(1, -6, 0, 19),
+		Position = UDim2.new(0.5, 0, 1, -7),
+		Size = UDim2.new(1, -8, 0, 15),
+		TextXAlignment = Enum.TextXAlignment.Center,
 		ZIndex = 4,
 		Text = name,
 		Parent = button.face,
-	}, 1.5)
+	})
+	-- A thin line in the button's colour, like a selected item in Windows.
+	Ui.frame({
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -2),
+		Size = UDim2.fromOffset(22, 3),
+		BackgroundColor3 = color,
+		ZIndex = 4,
+		Parent = button.face,
+	}, { Ui.corner(2) })
 	badges[name] = Ui.frame({
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(1, -6, 0, 8),
@@ -334,7 +348,7 @@ function Hud.addButton(name: string, icon: string, color: Color3, onClick: () ->
 		Visible = false,
 		ZIndex = 5,
 		Parent = button.root,
-	}, { Ui.corner(14), Ui.outline(2) })
+	}, { Ui.corner(14), Ui.edge(0, Ui.Colors.White) })
 	Ui.label({ Size = UDim2.fromScale(1, 1), ZIndex = 6, Text = "!", Parent = badges[name] }, 2)
 end
 
@@ -346,7 +360,12 @@ function Hud.addSmallButton(name: string, icon: string, color: Color3, onClick: 
 		Size = UDim2.fromOffset(48, 48),
 		Parent = cashFrame, -- shares its scale on small screens
 	}, color, nil, onClick)
-	Icons.add(icon, button.face, { Size = UDim2.fromScale(1, 1), ZIndex = 3 })
+	Icons.add(icon, button.face, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.68, 0.68),
+		ZIndex = 3,
+	})
 end
 
 function Hud.setBadge(name: string, visible: boolean)

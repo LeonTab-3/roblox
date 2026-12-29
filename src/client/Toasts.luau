@@ -53,21 +53,24 @@ function Toasts.show(notice: { text: string, tone: string, sound: string? })
 		Size = UDim2.new(1, 0, 0, 36),
 		BackgroundColor3 = Ui.Colors.Window,
 		Parent = list,
-	}, { Ui.corner(12), Ui.edge(0.75), Ui.shine(0.16) })
+	}, { Ui.corner(18), Ui.edge(0.2, Ui.Colors.White) })
+	Ui.shadow(toast, 12, 0.65)
 	Ui.frame({
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 8, 0.5, 0),
-		Size = UDim2.new(0, 6, 1, -14),
+		Size = UDim2.new(0, 6, 1, -16),
 		BackgroundColor3 = TONES[notice.tone] or Ui.Colors.Blue,
 		Parent = toast,
 	}, { Ui.corner(3) })
-	Ui.label({
+	Ui.text({
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.new(1, -28, 0, 22),
+		Size = UDim2.new(1, -32, 0, 20),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 2,
 		Text = notice.text,
 		Parent = toast,
-	}, 1.5)
+	})
 	Ui.pop(toast, 0.6)
 	if notice.sound then
 		Sounds.play(notice.sound)

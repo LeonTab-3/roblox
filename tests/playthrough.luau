@@ -39,9 +39,15 @@ local function setCash(player, cash)
 	PlayerData.set(session, Profile.addCash(session.profile, cash - session.profile.cash))
 end
 
+-- Without a pad: walk into the base and put every carried egg down.
 local function goHome(player, pad)
 	local spot = Layout.plotToWorld(player:GetAttribute("PlotIndex"), pad or { x = 0, z = 0 })
 	Harness.moveTo(player, spot.x, spot.z)
+	if not pad then
+		for _ = 1, player:GetAttribute("EggsCarried") or 0 do
+			Harness.signal(game.ReplicatedStorage.Remotes.Action, "OnServerEvent"):Fire(player, "place", { x = spot.x, z = spot.z })
+		end
+	end
 end
 
 local function nestIn(zone)
@@ -366,7 +372,8 @@ test("the leaderboard shows the best earners", function()
 	local labels = game.Workspace.Map:FindFirstChild("Leaderboard", true)
 	local first = labels:FindFirstChild("Place1", true).Text
 	local second = labels:FindFirstChild("Place2", true).Text
-	assert(string.find(first, "User99", 1, true) and string.find(first, "$5.00K", 1, true), first)
+	local value = labels:FindFirstChild("Value1", true).Text
+	assert(string.find(first, "User99", 1, true) and value == "$5.00K/s", first .. value)
 	assert(string.find(second, "User1", 1, true), second)
 	Harness.advanceUntil(60, function()
 		return world:GetAttribute("Phase") == "Sleep"
@@ -594,7 +601,9 @@ test("potions, warmers, feathers and trails do what they say", function()
 	equal(alice:GetAttribute("EggsCarried"), 1)
 	action:FireServer("useItem", "feather")
 	advance(0.5)
-	equal(alice:GetAttribute("EggsCarried"), 0, "the egg came along")
+	equal(alice:GetAttribute("EggsCarried"), 1, "the egg came along")
+	goHome(alice)
+	equal(alice:GetAttribute("EggsCarried"), 0)
 	action:FireServer("useItem", "warmer")
 	advance(1.2)
 	for _, pet in profileOf(alice).pets do
@@ -814,6 +823,73 @@ test("every pass does what it promises", function()
 		equal(Harness.isAlive(alice), true)
 		advance(3)
 	end
+end)
+
+test("eggs and dragons stand where their owner puts them", function()
+	local index = alice:GetAttribute("PlotIndex")
+	give(alice, "cinderpup")
+	local pets = profileOf(alice).pets
+	local id = pets[#pets].id
+	goHome(alice, { x = 0, z = 0 })
+	local function move(offset)
+		local world = Layout.plotToWorld(index, offset)
+		Harness.signal(game.ReplicatedStorage.Remotes.Action, "OnServerEvent"):Fire(alice, "place", { x = world.x, z = world.z, petId = id })
+		return Profile.findPet(profileOf(alice), id).spot
+	end
+	local spot = move({ x = 10, z = 20 })
+	assert(math.abs(spot.x - 10) < 8 and math.abs(spot.z - 20) < 8, `stands at {spot.x} {spot.z}`)
+	local onPad = move(Layout.CollectPad)
+	assert(Layout.isPlaceable(onPad), "not on a pad")
+	advance(1.1)
+	local before = onPad
+	local outside = Layout.plotToWorld(index % 8 + 1, { x = 0, z = 0 })
+	Harness.signal(game.ReplicatedStorage.Remotes.Action, "OnServerEvent"):Fire(alice, "place", { x = outside.x, z = outside.z, petId = id })
+	equal(Profile.findPet(profileOf(alice), id).spot.x, before.x, "not into another base")
+	PlayerData.set(PlayerData.get(alice), Profile.removePet(profileOf(alice), id))
+	Plots.render(alice)
+end)
+
+test("titles are earned, give a bonus and the staff ones are for the owner only", function()
+	local Titles = server.require(serverScript.Services.TitleService)
+	local session = PlayerData.get(alice)
+	local function ids()
+		local found = {}
+		for _, entry in Titles.listFor(session) do
+			found[entry.id] = entry
+		end
+		return found
+	end
+	equal(ids().owner, nil)
+	equal(ids().newbie.unlocked, true)
+	equal(ids().reborn.unlocked, profileOf(alice).rebirths >= 1)
+	local action = game.ReplicatedStorage.Remotes.Action
+	advance(1.1)
+	Harness.signal(action, "OnServerEvent"):Fire(alice, "title", "owner")
+	assert(profileOf(alice).title ~= "owner", "a stranger took the owner title")
+	PlayerData.set(session, Profile.count(profileOf(alice), "delivered", 100))
+	local speed = alice.Character.Humanoid.WalkSpeed
+	Harness.signal(action, "OnServerEvent"):Fire(alice, "title", "runner")
+	equal(profileOf(alice).title, "runner")
+	assert(alice.Character.Humanoid.WalkSpeed > speed, "no faster")
+	Harness.signal(action, "OnServerEvent"):Fire(alice, "title", "")
+	local StaffTitles = server.require(serverScript.StaffTitles)
+	local real = StaffTitles.OwnerId
+	StaffTitles.OwnerId = alice.UserId
+	equal(ids().owner.unlocked, true)
+	equal(ids().tester.unlocked, true)
+	StaffTitles.OwnerId = real
+end)
+
+test("a donation is counted once and lands on the donor board", function()
+	local Shop = server.require(serverScript.Services.Shop)
+	local donation = Monetization.Donations[2]
+	local receipt = { PlayerId = alice.UserId, ProductId = donation.id, PurchaseId = "gift-1", CurrencySpent = donation.price }
+	local before = profileOf(alice).donated
+	equal(Shop.processReceipt(receipt), Harness.roblox.Enum.ProductPurchaseDecision.PurchaseGranted)
+	equal(Shop.processReceipt(receipt), Harness.roblox.Enum.ProductPurchaseDecision.PurchaseGranted)
+	equal(profileOf(alice).donated, before + donation.price)
+	advance(1)
+	equal(Harness.stores.TopDonors_v1[tostring(alice.UserId)], before + donation.price)
 end)
 
 test("a save that is open on another server is not touched", function()

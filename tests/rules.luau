@@ -53,9 +53,9 @@ test("zones, shelters and plots are where they should be", function()
 	equal(Layout.zoneAt(-1), 1)
 	equal(Layout.zoneAt(-Layout.ZoneLength - 1), 2)
 	equal(Layout.zoneAt(Layout.CaveEndZ), #Config.Zones)
-	equal(Layout.isSheltered(45, -30), true)
-	equal(Layout.isSheltered(39, -30), false)
-	equal(Layout.isSheltered(45, 60), false)
+	equal(Layout.isSheltered(Layout.HalfWidth + 5, -30), true)
+	equal(Layout.isSheltered(Layout.HalfWidth - 1, -30), false)
+	equal(Layout.isSheltered(Layout.HalfWidth + 5, 60), false)
 	for index = 1, 12 do
 		local center = Layout.plotCenter(index)
 		equal(Layout.isInPlot(index, center.x, center.z), true)
@@ -81,7 +81,7 @@ test("the fire wall passes everyone exactly while it sweeps", function()
 			from = to
 		end
 		assert(hits > 0, `nobody burned at {z}`)
-		equal(Layout.isBurned(45, z, -720, 0), false)
+		equal(Layout.isBurned(Layout.HalfWidth + 5, z, -720, 0), false)
 	end
 	equal(Layout.isBurned(0, 10, -720, 0), false)
 	equal(Layout.isBurned(0, -100, -50, -45), false, "already passed")
@@ -129,7 +129,7 @@ test("every attack covers its mark, never a shelter, and can be escaped", functi
 		for _, z in { -2, -300, Layout.CaveEndZ + 2 } do
 			for _, attack in AttackPlan.create(kind, 10, z, 100, half) do
 				equal(AttackPlan.hits(attack, attack.x, attack.z), true, kind .. " hits its middle")
-				equal(AttackPlan.hits(attack, 45, attack.z), false, kind .. " spares shelters")
+				equal(AttackPlan.hits(attack, Layout.HalfWidth + 5, attack.z), false, kind .. " spares shelters")
 				equal(AttackPlan.hits(attack, attack.x, 5), false, kind .. " spares the safe zone")
 				equal(AttackPlan.hits(attack, attack.x, attack.z - attack.halfZ - 1), false)
 				-- Out of the way in time, even slowed down by a full backpack.
@@ -350,11 +350,18 @@ end)
 test("a complete index zone raises income for good", function()
 	local profile = withPets(Profile.new(0), "goldgorger")
 	local before = Profile.incomePerSecond(profile, 1)
-	for _, id in { "cinderpup", "pebblefang" } do
+	local first = {}
+	for _, species in Config.SpeciesList do
+		if species.zone == 1 then
+			table.insert(first, species.id)
+		end
+	end
+	local last = table.remove(first) :: string
+	for _, id in first do
 		profile = Profile.discover(profile, id)
 	end
-	equal(Profile.incomePerSecond(profile, 1), before, "two of three")
-	profile = Profile.discover(profile, "toastwing")
+	equal(Profile.incomePerSecond(profile, 1), before, "one missing")
+	profile = Profile.discover(profile, last)
 	equal(Profile.completeZones(profile.index), 1)
 	equal(Profile.incomePerSecond(profile, 1), before * (1 + Config.IndexZoneBonus))
 end)

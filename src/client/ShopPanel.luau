@@ -40,12 +40,13 @@ local function createTag(root: Frame): TextLabel
 		Position = UDim2.new(1, -8, 0, 8),
 		Size = UDim2.fromOffset(84, 22),
 		BackgroundColor3 = Ui.Colors.Ink,
-		BackgroundTransparency = 0.25,
+		BackgroundTransparency = 0.1,
 		Visible = false,
 		ZIndex = 4,
 		Parent = root,
 	}, { Ui.corner(11) })
 	return Ui.text({
+		TextColor3 = Ui.Colors.White,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.new(1, -12, 0, 14),
@@ -65,13 +66,14 @@ local function createCard(page: Frame, order: number, color: Color3, onClick: ()
 		LayoutOrder = order,
 		BackgroundColor3 = Ui.Colors.Card,
 		Parent = page,
-	}, { Ui.corner(16), Ui.edge() })
+	}, { Ui.corner(26), Ui.edge(0.35) })
+	Ui.shadow(root, 9, 0.82)
 	local picture = Ui.frame({
-		Position = UDim2.fromOffset(6, 6),
-		Size = UDim2.new(1, -12, 0, PICTURE_HEIGHT),
-		BackgroundColor3 = color,
+		Position = UDim2.fromOffset(7, 7),
+		Size = UDim2.new(1, -14, 0, PICTURE_HEIGHT),
+		BackgroundColor3 = color:Lerp(Ui.Colors.White, 0.74),
 		Parent = root,
-	}, { Ui.corner(12), Ui.shine(0.35) })
+	}, { Ui.corner(20) })
 	local title = Ui.text({
 		Position = UDim2.fromOffset(10, PICTURE_HEIGHT + 12),
 		Size = UDim2.new(1, -20, 0, 22),
@@ -102,7 +104,7 @@ local function addIcon(card: Card, icon: string)
 	Icons.add(icon, card.picture, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(84, 84),
+		Size = UDim2.fromOffset(58, 58),
 		ZIndex = 2,
 	})
 end
@@ -196,7 +198,7 @@ end
 local function buildTrails()
 	local page = addTab("TRAILS", Ui.Colors.Pink, #Items.Trails)
 	for order, trail in Items.Trails do
-		local card = createCard(page, order, Ui.Colors.CardShade, function()
+		local card = createCard(page, order, Ui.Colors.Grey, function()
 			actionRemote:FireServer("trail", trail.id)
 		end)
 		card.root.Name = "Trail_" .. trail.id
@@ -206,7 +208,7 @@ local function buildTrails()
 			Size = UDim2.new(1, -28, 0, 26),
 			Rotation = -8,
 			ZIndex = 2,
-			BackgroundColor3 = Ui.Colors.White,
+			BackgroundColor3 = Color3.new(1, 1, 1),
 			Parent = card.picture,
 		}, { Ui.corner(13), swatch(trail.colors) })
 		card.title.Text = trail.name
