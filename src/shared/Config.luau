@@ -140,6 +140,32 @@ Config.RebirthBaseCost = 250000000
 Config.RebirthCostGrowth = 12
 Config.RebirthBonus = 0.5
 
+-- Every zone whose dragons are all in the index adds this much income.
+Config.IndexZoneBonus = 0.1
+
+-- One gift per day in a row. Pays this many seconds of income, but at least `minimum`.
+Config.Gifts = {
+	{ seconds = 60, minimum = 100 },
+	{ seconds = 90, minimum = 200 },
+	{ seconds = 120, minimum = 350 },
+	{ seconds = 180, minimum = 500 },
+	{ seconds = 240, minimum = 750 },
+	{ seconds = 300, minimum = 1000 },
+	{ seconds = 900, minimum = 3000 },
+}
+
+-- `id` is written to save data. `%d` becomes the goal.
+Config.Quests = {
+	deliver = { text = "Bring home %d eggs", goal = 12, icon = "nest" },
+	tap = { text = "Tap your eggs %d times", goal = 60, icon = "egg" },
+	hatch = { text = "Hatch %d dragons", goal = 10, icon = "heart" },
+	hide = { text = "Hide from the fire %d times", goal = 3, icon = "shield" },
+	mutate = { text = "Hatch %d mutated dragons", goal = 2, icon = "star" },
+}
+Config.QuestOrder = { "deliver", "tap", "hide", "hatch", "mutate" }
+Config.QuestsPerDay = 3
+Config.QuestReward = { seconds = 150, minimum = 300 }
+
 Config.Dragon = {
 	secondsToWake = 45, -- with nobody making noise
 	stirSeconds = 4,

@@ -27,4 +27,10 @@ function Format.duration(seconds: number): string
 	return string.format("%d:%02d", total // 60, total % 60)
 end
 
+-- For long waits: hours and minutes.
+function Format.countdown(seconds: number): string
+	local minutes = math.max(0, math.ceil(seconds / 60))
+	return `{minutes // 60}h {minutes % 60}m`
+end
+
 return Format

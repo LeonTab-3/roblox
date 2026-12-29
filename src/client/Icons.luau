@@ -115,6 +115,56 @@ local BUILDERS: { [string]: (Model) -> () } = {
 		add(m, "ball", Vector3.new(0.7, 0.7, 0.9), at(0, 0.4, -0.1), rgb(160, 246, 130))
 		add(m, "box", Vector3.new(0.35, 1.8, 0.4), at(0.3, -1.3, 0.1, 0.3), rgb(56, 160, 66))
 	end,
+	gift = function(m)
+		add(m, "box", Vector3.new(3.2, 2.4, 2.4), at(0, -0.7, 0), rgb(255, 96, 120))
+		add(m, "box", Vector3.new(3.6, 0.9, 2.8), at(0, 0.8, 0), rgb(255, 126, 146))
+		add(m, "box", Vector3.new(0.8, 3.4, 2.9), at(0, -0.3, -0.05), GOLD)
+		for _, side in { -1, 1 } do
+			add(m, "ball", Vector3.new(1.5, 0.9, 0.8), at(side * 0.7, 1.75, 0, side * 0.45), GOLD)
+		end
+		add(m, "ball", Vector3.new(0.6, 0.6, 0.9), at(0, 1.5, 0), DARK_GOLD)
+	end,
+	egg = function(m)
+		add(m, "ball", Vector3.new(3, 3.9, 3), at(0, 0, 0), rgb(255, 236, 200))
+		for _, spot in { { 0.7, 0.8 }, { -0.8, 0.1 }, { 0.5, -0.9 } } do
+			add(m, "ball", Vector3.new(0.9, 0.9, 0.5), at(spot[1], spot[2], -1.25), rgb(255, 130, 90))
+		end
+		for index = 0, 3 do
+			local lean = if index % 2 == 0 then 0.8 else -0.8
+			add(m, "box", Vector3.new(0.8, 0.18, 0.3), at(-0.9 + index * 0.55, 0.45, -1.5, lean), rgb(90, 56, 48))
+		end
+	end,
+	nest = function(m)
+		add(m, "ball", Vector3.new(2, 2.7, 2), at(0.7, 0.5, 0), rgb(110, 190, 255))
+		add(m, "ball", Vector3.new(2, 2.7, 2), at(-0.8, 0.4, -0.3), rgb(255, 150, 90))
+		add(m, "ball", Vector3.new(4.2, 1.9, 3), at(0, -1.1, 0), rgb(214, 166, 88))
+		for index = -1, 1 do
+			add(m, "ball", Vector3.new(1.7, 0.5, 0.5), at(index * 1.2, -1, -1.4, index * 0.2), rgb(240, 200, 116))
+		end
+	end,
+	heart = function(m)
+		for _, side in { -1, 1 } do
+			add(m, "ball", Vector3.new(2.3, 2.3, 1.4), at(side * 0.85, 0.7, 0), rgb(255, 92, 130))
+			add(m, "box", Vector3.new(1.9, 1.9, 1), at(side * 0.1, -0.45, 0, math.pi / 4), rgb(255, 92, 130))
+		end
+		add(m, "ball", Vector3.new(0.8, 0.6, 0.4), at(1, 1.1, -0.7), rgb(255, 214, 224))
+	end,
+	shield = function(m)
+		add(m, "box", Vector3.new(3.2, 2.2, 0.7), at(0, 0.6, 0), rgb(72, 170, 255))
+		add(m, "box", Vector3.new(2.26, 2.26, 0.7), at(0, -0.5, 0, math.pi / 4), rgb(72, 170, 255))
+		add(m, "box", Vector3.new(2.3, 1.5, 0.5), at(0, 0.6, -0.3), rgb(150, 214, 255))
+		add(m, "box", Vector3.new(1.62, 1.62, 0.5), at(0, -0.2, -0.3, math.pi / 4), rgb(150, 214, 255))
+		add(m, "ball", Vector3.new(1.1, 1.1, 0.5), at(0, 0.2, -0.6), GOLD)
+	end,
+	star = function(m)
+		for index = 0, 4 do
+			local angle = math.pi / 2 + index * math.pi * 2 / 5
+			local spot = at(math.cos(angle) * 1.15, math.sin(angle) * 1.15, 0, angle + math.pi / 4)
+			add(m, "box", Vector3.new(1.35, 1.35, 0.9), spot, GOLD)
+		end
+		add(m, "ball", Vector3.new(2.5, 2.5, 1.2), at(0, 0, 0), GOLD)
+		add(m, "ball", Vector3.new(0.7, 0.7, 0.4), at(0.5, 0.6, -0.7), rgb(255, 246, 200))
+	end,
 	moon = function(m)
 		add(m, "ball", Vector3.new(3.8, 3.8, 2), at(0, 0, 0), rgb(255, 120, 110))
 		add(m, "ball", Vector3.new(0.9, 0.9, 0.4), at(-0.7, 0.6, -0.9), rgb(222, 80, 86))

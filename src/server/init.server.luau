@@ -13,8 +13,10 @@ local Net = require(script.Net)
 local BloodMoon = require(script.Services.BloodMoon)
 local Bonk = require(script.Services.Bonk)
 local Carry = require(script.Services.Carry)
+local Daily = require(script.Services.Daily)
 local Dragon = require(script.Services.Dragon)
 local Eggs = require(script.Services.Eggs)
+local Leaderboard = require(script.Services.Leaderboard)
 local PlayerData = require(script.Services.PlayerData)
 local Plots = require(script.Services.Plots)
 local Shop = require(script.Services.Shop)
@@ -22,6 +24,7 @@ local Shop = require(script.Services.Shop)
 local RESPAWN_SECONDS = 3
 local ACTIONS_PER_SECOND = 10
 local WELCOME_BACK_MINIMUM = 1
+local LEADERBOARD_SECONDS = 120
 
 local deadSince: { [Player]: number } = {}
 local actionBudget: { [Player]: number } = {}
@@ -64,6 +67,8 @@ local function sendState(player: Player, session: PlayerData.Session)
 		capacity = PlayerData.carryCapacity(session),
 		passes = session.passes,
 		settings = profile.settings,
+		gift = profile.gift,
+		quests = profile.quests.list,
 	})
 	setStat(player, "Cash", Format.cash(profile.cash))
 	setStat(player, "Rebirths", tostring(profile.rebirths))
@@ -116,6 +121,7 @@ local function onLeave(player: Player)
 	Carry.forget(player)
 	Plots.free(player)
 	Bonk.forget(player)
+	Leaderboard.forget(player)
 	deadSince[player] = nil
 	actionBudget[player] = nil
 	PlayerData.release(player)
@@ -160,6 +166,16 @@ actions.setting = function(_, session, change)
 	end
 end
 
+actions.claimGift = function(player, session)
+	Daily.claimGift(player, session)
+end
+
+actions.claimQuest = function(player, session, questId)
+	if type(questId) == "string" then
+		Daily.claimQuest(player, session, questId)
+	end
+end
+
 local function onAction(player: Player, name: any, argument: any)
 	local session = PlayerData.get(player)
 	local handler = if type(name) == "string" then actions[name] else nil
@@ -200,10 +216,11 @@ local function respawnStep()
 end
 
 local plotCount = math.max(1, Players.MaxPlayers)
-local map = MapBuilder.build(plotCount)
+local map, boardLabels = MapBuilder.build(plotCount)
 Plots.start(map, plotCount)
 Eggs.start(map)
 Dragon.start()
+Leaderboard.start(boardLabels)
 BloodMoon.start()
 Shop.start()
 PlayerData.bindToClose()
@@ -229,8 +246,12 @@ every(0.5, Dragon.heatStep)
 every(0.5, respawnStep)
 every(1, Plots.tick)
 every(1, Eggs.step)
+every(1, Daily.step)
 every(1, BloodMoon.step)
 every(1, function()
 	table.clear(actionBudget)
+end)
+every(LEADERBOARD_SECONDS, function()
+	task.spawn(Leaderboard.refresh)
 end)
 every(PlayerData.AutosaveSeconds, PlayerData.autosave)

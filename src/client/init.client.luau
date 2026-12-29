@@ -10,7 +10,9 @@ local Format = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Fo
 
 local Ambience = require(script.Ambience)
 local BaseView = require(script.BaseView)
+local Companions = require(script.Companions)
 local Effects = require(script.Effects)
+local Guide = require(script.Guide)
 local HatchShow = require(script.HatchShow)
 local Hud = require(script.Hud)
 local Juice = require(script.Juice)
@@ -32,6 +34,8 @@ Panels.start()
 Ambience.start()
 BaseView.start()
 Effects.start()
+Companions.start()
+Guide.start()
 
 local latest: any = nil
 local eggsBefore = 0
@@ -95,5 +99,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 	Effects.step(now, phase, elapsed)
 	Ambience.step(now, phase)
 	BaseView.step(now)
+	Companions.step(dt, now)
+	Guide.step(now, phase, elapsed, latest)
 	Sounds.step(dt)
 end)

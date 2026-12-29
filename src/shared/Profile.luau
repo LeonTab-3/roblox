@@ -6,6 +6,8 @@ local Config = require(script.Parent.Config)
 
 export type Pet = { id: number, species: string, mutation: string?, hatchAt: number? }
 
+export type Quest = { id: string, progress: number, claimed: boolean }
+
 export type Profile = {
 	version: number,
 	cash: number,
@@ -17,6 +19,8 @@ export type Profile = {
 	index: { [string]: boolean },
 	receipts: { string },
 	settings: { [string]: boolean },
+	gift: { day: number, streak: number }, -- day of the last claim, days in a row
+	quests: { day: number, list: { Quest } },
 	lastSeen: number,
 }
 
@@ -50,6 +54,8 @@ function Profile.new(now: number): Profile
 		index = {},
 		receipts = {},
 		settings = Profile.defaultSettings(),
+		gift = { day = 0, streak = 0 },
+		quests = { day = 0, list = {} },
 		lastSeen = now,
 	}
 end
@@ -84,6 +90,30 @@ local function cleanPets(raw: any): ({ Pet }, number)
 	return pets, highest
 end
 
+local function cleanGift(raw: any): { day: number, streak: number }
+	local gift = if type(raw) == "table" then raw else {}
+	return {
+		day = math.floor(cleanNumber(gift.day, 0, 1e6)),
+		streak = math.floor(cleanNumber(gift.streak, 0, 1e6)),
+	}
+end
+
+local function cleanQuests(raw: any): { day: number, list: { Quest } }
+	local quests = if type(raw) == "table" then raw else {}
+	local list: { Quest } = {}
+	for _, quest in if type(quests.list) == "table" then quests.list else {} do
+		local definition = if type(quest) == "table" then (Config.Quests :: any)[quest.id] else nil
+		if definition then
+			table.insert(list, {
+				id = quest.id,
+				progress = math.floor(cleanNumber(quest.progress, 0, definition.goal)),
+				claimed = quest.claimed == true,
+			})
+		end
+	end
+	return { day = math.floor(cleanNumber(quests.day, 0, 1e6)), list = list }
+end
+
 -- Turns whatever came out of the DataStore into a valid profile.
 function Profile.fromSave(raw: any, now: number): Profile
 	local fresh = Profile.new(now)
@@ -111,6 +141,8 @@ function Profile.fromSave(raw: any, now: number): Profile
 	return {
 		version = VERSION,
 		settings = settings,
+		gift = cleanGift(raw.gift),
+		quests = cleanQuests(raw.quests),
 		cash = cleanNumber(raw.cash, 0, math.huge),
 		pending = cleanNumber(raw.pending, 0, math.huge),
 		rebirths = math.floor(cleanNumber(raw.rebirths, 0, 1000)),
@@ -157,12 +189,28 @@ function Profile.sellValue(pet: Pet): number
 	return income * Config.SellSeconds
 end
 
+-- How many zones have every one of their dragons in the index.
+function Profile.completeZones(index: { [string]: boolean }): number
+	local missing: { [number]: boolean } = {}
+	for _, species in Config.SpeciesList do
+		if not index[species.id] then
+			missing[species.zone] = true
+		end
+	end
+	local complete = 0
+	for zone in Config.Zones do
+		complete += if missing[zone] then 0 else 1
+	end
+	return complete
+end
+
 function Profile.incomePerSecond(profile: Profile, multiplier: number): number
 	local total = 0
 	for _, pet in profile.pets do
 		total += Profile.petIncome(pet)
 	end
-	return total * (1 + profile.rebirths * Config.RebirthBonus) * multiplier
+	local indexBonus = 1 + Profile.completeZones(profile.index) * Config.IndexZoneBonus
+	return total * (1 + profile.rebirths * Config.RebirthBonus) * indexBonus * multiplier
 end
 
 function Profile.findPet(profile: Profile, petId: number): Pet?

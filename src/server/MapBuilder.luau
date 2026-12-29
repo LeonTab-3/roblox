@@ -23,6 +23,7 @@ local DRAGON_BODY = rgb(196, 52, 62)
 local DRAGON_BELLY = rgb(255, 176, 104)
 local LAWN = { rgb(124, 204, 84), rgb(112, 192, 76) }
 local LAWN_STRIPE = 13
+local BOARD_PLACES = 10
 
 local function buildLawn(parent: Instance, width: number, length: number)
 	for index = 0, math.ceil(length / LAWN_STRIPE) - 1 do
@@ -71,7 +72,7 @@ local function buildHedge(parent: Instance, size: Vector3, position: Vector3)
 	})
 end
 
-local function buildHub(parent: Instance, plotCount: number, random: Random)
+local function buildHub(parent: Instance, plotCount: number, random: Random): { TextLabel }
 	local rows = math.ceil(plotCount / 2)
 	local length = Layout.FirstPlotZ + rows * Layout.PlotSpacing
 	local width = (Layout.LaneOffset + Layout.PlotSize / 2) * 2 + 24
@@ -92,7 +93,9 @@ local function buildHub(parent: Instance, plotCount: number, random: Random)
 	Decor.stall(garden, Vector3.new(-48, 0, 16), math.pi, "REBIRTH", "Rebirth", rgb(255, 110, 170))
 	Decor.stall(garden, Vector3.new(26, 0, 16), math.pi, "DRAGON INDEX", "Index", rgb(90, 160, 255))
 	Decor.stall(garden, Vector3.new(48, 0, 16), math.pi, "SHOP", "Shop", rgb(172, 120, 255))
+	local places = Decor.leaderboard(garden, CFrame.new(0, 0, length - 5), BOARD_PLACES)
 	garden.Parent = parent
+	return places
 end
 
 local function buildGate(parent: Instance)
@@ -425,12 +428,13 @@ local function buildLair(parent: Instance, random: Random)
 	hoard.Parent = parent
 end
 
-function MapBuilder.build(plotCount: number): Folder
+-- The second result are the lines of the leaderboard.
+function MapBuilder.build(plotCount: number): (Folder, { TextLabel })
 	local map = Instance.new("Folder")
 	map.Name = "Map"
 	local random = Random.new(2026)
 
-	buildHub(map, plotCount, random)
+	local places = buildHub(map, plotCount, random)
 	buildGate(map)
 	local alcoves = Layout.alcoves()
 	for _, alcove in alcoves do
@@ -445,7 +449,7 @@ function MapBuilder.build(plotCount: number): Folder
 	buildLair(map, random)
 
 	map.Parent = Workspace
-	return map
+	return map, places
 end
 
 return MapBuilder

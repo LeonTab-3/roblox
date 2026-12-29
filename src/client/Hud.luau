@@ -9,7 +9,9 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local DragonCycle = require(ReplicatedStorage.Shared.DragonCycle)
 local Format = require(ReplicatedStorage.Shared.Format)
 local Profile = require(ReplicatedStorage.Shared.Profile)
+local Rewards = require(ReplicatedStorage.Shared.Rewards)
 
+local Guide = require(script.Parent.Guide)
 local Icons = require(script.Parent.Icons)
 local Ui = require(script.Parent.Ui)
 
@@ -245,8 +247,15 @@ local function chooseHint(state: any): string
 		return "🥚 Run into the canyon and grab an egg!"
 	elseif state.hatching > 0 then
 		return "👆 Tap your egg to crack it open!"
-	elseif state.cash == 0 and state.pending >= 5 then
-		return "💰 Step on the golden pad to collect your cash"
+	end
+	if Guide.isNewcomer(state) then
+		local goal = Guide.goal(state, eggs)
+		if goal == "upgrade" then
+			return "👟 You can buy Swift Boots! Open Upgrades"
+		elseif goal == "collect" then
+			return "💰 Step on the golden pad to collect your cash"
+		end
+		return "🥚 Your dragon earns cash! Go grab another egg"
 	end
 	local suitCost = Profile.upgradeCost("suit", state.upgrades.suit)
 	if suitCost and state.cash >= suitCost then
@@ -269,6 +278,7 @@ function Hud.update(state: any)
 	hintFrame.Visible = hint ~= ""
 	Hud.setBadge("Upgrades", canAfford(state))
 	Hud.setBadge("Rebirth", state.cash >= state.rebirthCost)
+	Hud.setBadge("Daily", Rewards.hasClaim(state.gift, state.quests, Workspace:GetServerTimeNow()))
 end
 
 -- Side buttons -----------------------------------------------------------------------------

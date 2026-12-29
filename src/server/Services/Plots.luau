@@ -11,6 +11,7 @@ local Profile = require(ReplicatedStorage.Shared.Profile)
 
 local BloodMoon = require(script.Parent.BloodMoon)
 local Carry = require(script.Parent.Carry)
+local Daily = require(script.Parent.Daily)
 local Net = require(script.Parent.Parent.Net)
 local PlayerData = require(script.Parent.PlayerData)
 local PlotBuilder = require(script.Parent.PlotBuilder)
@@ -100,6 +101,17 @@ local function firstFreeSlot(plot: Plot): number?
 	return nil
 end
 
+-- The best dragon walks along with its owner. Clients draw it from this attribute.
+local function companionOf(profile: Profile.Profile): string?
+	local best: Profile.Pet? = nil
+	for _, pet in profile.pets do
+		if not pet.hatchAt and (not best or Profile.petIncome(pet) > Profile.petIncome(best)) then
+			best = pet
+		end
+	end
+	return if best then `{best.species}/{best.mutation or ""}` else nil
+end
+
 -- Brings the pedestals in line with the profile, touching only what changed.
 function Plots.render(player: Player)
 	local plot, session = plotByPlayer[player], PlayerData.get(player)
@@ -139,6 +151,7 @@ function Plots.render(player: Player)
 		end
 	end
 	PlotBuilder.setSlots(plot.view, Profile.slots(session.profile))
+	player:SetAttribute("Companion", companionOf(session.profile))
 end
 
 function Plots.sell(by: Player, owner: Player, petId: number)
@@ -171,6 +184,7 @@ function Plots.crack(player: Player, petId: number)
 		return
 	end
 	PlayerData.set(session, profile)
+	Daily.track(player, "tap", 1)
 	PlotBuilder.setHatchAt(shown.model, (Profile.findPet(profile, petId) :: Profile.Pet).hatchAt :: number)
 end
 
@@ -245,7 +259,8 @@ local function finishTheft(thief: Player, session: PlayerData.Session)
 end
 
 local function deliverEggs(player: Player, session: PlayerData.Session)
-	for _, egg in Carry.takeEggs(player) do
+	local eggs = Carry.takeEggs(player)
+	for _, egg in eggs do
 		local species = Config.SpeciesById[egg.species]
 		local pet: Profile.Pet = {
 			id = 0,
@@ -261,6 +276,7 @@ local function deliverEggs(player: Player, session: PlayerData.Session)
 			Net.notify(player, `Base full: sold {sold} for {Format.cash(result.cash)}`, "info", "collect")
 		end
 	end
+	Daily.track(player, "deliver", #eggs)
 	Plots.render(player)
 end
 
@@ -354,6 +370,10 @@ function Plots.tick(dt: number)
 		PlayerData.set(session, Profile.accrue(profile, dt, PlayerData.multiplier(session)))
 		for _, pet in hatched do
 			announceHatch(player, pet, not known[pet.species])
+			Daily.track(player, "hatch", 1)
+			if pet.mutation then
+				Daily.track(player, "mutate", 1)
+			end
 		end
 		if #hatched > 0 then
 			Plots.render(player)

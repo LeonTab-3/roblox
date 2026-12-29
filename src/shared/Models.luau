@@ -172,10 +172,10 @@ function Models.scaleOf(species: Config.Species): number
 	return BOSS_RARITY_SCALE[species.rarity] or 1
 end
 
-function Models.dragonling(species: Config.Species, mutationId: string?): Model
+function Models.dragonling(species: Config.Species, mutationId: string?, size: number?): Model
 	local model = newModel("Dragonling")
 	local mutation = Config.MutationById[mutationId or ""]
-	local s = Models.scaleOf(species)
+	local s = Models.scaleOf(species) * (size or 1)
 	local body: Look = { color = species.color }
 	if mutation and mutation.color then
 		local material = if mutation.id == "golden" then Enum.Material.Metal else Enum.Material.Neon

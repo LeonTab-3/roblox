@@ -128,7 +128,7 @@ end
 
 test("every window opens, fills and closes", function()
 	local hud = alice.PlayerGui.Hud
-	for _, name in { "Upgrades", "Index", "Rebirth", "Shop", "Settings" } do
+	for _, name in { "Upgrades", "Index", "Rebirth", "Shop", "Daily", "Settings" } do
 		local panel = hud:FindFirstChild(name)
 		click(hud:FindFirstChild("Open" .. name, true))
 		equal(panel.Visible, true, name)
@@ -163,6 +163,63 @@ test("settings are remembered on the server", function()
 	click(button)
 	equal(profileOf(alice).settings.music, true)
 	click(alice.PlayerGui.Hud.Shade)
+end)
+
+local function arrowTarget()
+	local arrow = game.Workspace:FindFirstChild("GuideArrow")
+	return arrow and arrow.WorldPivot.Position
+end
+
+test("the arrow leads a newcomer to an egg and back home", function()
+	advance(1)
+	local target = arrowTarget()
+	assert(target and Layout.zoneAt(target.Z) == 1, "no arrow over an egg in the first zone")
+	grab(alice, 1)
+	advance(1)
+	local home = arrowTarget()
+	equal(Layout.isInPlot(1, home.X, home.Z), true)
+	server.require(serverScript.Services.Carry).takeEggs(alice)
+end)
+
+test("the daily gift is paid once and the window shows it", function()
+	local action = game.ReplicatedStorage.Remotes.Action
+	local hud = alice.PlayerGui.Hud
+	click(hud:FindFirstChild("OpenDaily", true))
+	local claim = hud.Daily:FindFirstChild("ClaimGift", true)
+	local before = profileOf(alice).cash
+	click(claim)
+	advance(0.5)
+	equal(profileOf(alice).cash, before + Config.Gifts[1].minimum)
+	action:FireServer("claimGift")
+	equal(profileOf(alice).cash, before + Config.Gifts[1].minimum, "claimed twice")
+	local quests = 0
+	for _, child in hud.Daily.Body:GetChildren() do
+		quests += if child.Name == "Quest" then 1 else 0
+	end
+	equal(quests, Config.QuestsPerDay)
+	click(hud.Shade)
+	setCash(alice, before)
+end)
+
+test("quests count what players do and pay out once", function()
+	local Daily = server.require(serverScript.Services.Daily)
+	local session = PlayerData.get(alice)
+	equal(#profileOf(alice).quests.list, Config.QuestsPerDay)
+	local id = profileOf(alice).quests.list[1].id
+	local action = game.ReplicatedStorage.Remotes.Action
+	advance(1.1)
+	local before = profileOf(alice).cash
+	action:FireServer("claimQuest", id)
+	action:FireServer("claimQuest", { id })
+	equal(profileOf(alice).cash, before, "paid too early")
+	Daily.track(alice, id, 1000)
+	action:FireServer("claimQuest", id)
+	local paid = profileOf(alice).cash
+	equal(paid, before + Config.QuestReward.minimum)
+	action:FireServer("claimQuest", id)
+	equal(profileOf(alice).cash, paid, "paid twice")
+	setCash(alice, before)
+	equal(session.profile.quests.list[1].claimed, true)
 end)
 
 test("grabbing an egg fills the backpack and makes noise", function()
@@ -200,6 +257,30 @@ test("a delivered egg hatches, earns and pays out on the pad", function()
 	advance(0.5)
 	assert(profileOf(alice).cash > 0, "nothing collected")
 	advance(3)
+end)
+
+test("the best dragon follows its owner", function()
+	local best = profileOf(alice).pets[1]
+	equal(alice:GetAttribute("Companion"), `{best.species}/{best.mutation or ""}`)
+	local folder = game.Workspace.Companions
+	equal(#folder:GetChildren(), 1)
+	goHome(alice)
+	advance(2)
+	local position = alice.Character.HumanoidRootPart.Position
+	assert((folder:GetChildren()[1].WorldPivot.Position - position).Magnitude < 8, "left behind")
+end)
+
+test("the leaderboard shows the best earners", function()
+	Harness.stores.TopIncome_v1["99"] = 5000
+	advance(121)
+	local labels = game.Workspace.Map:FindFirstChild("Leaderboard", true)
+	local first = labels:FindFirstChild("Place1", true).Text
+	local second = labels:FindFirstChild("Place2", true).Text
+	assert(string.find(first, "User99", 1, true) and string.find(first, "$5.00K", 1, true), first)
+	assert(string.find(second, "User1", 1, true), second)
+	Harness.advanceUntil(60, function()
+		return world:GetAttribute("Phase") == "Sleep"
+	end)
 end)
 
 test("tapping an egg makes it hatch sooner, but only for its owner and from nearby", function()
@@ -306,14 +387,26 @@ end)
 test("fire burns the open canyon but not shelters or the hub", function()
 	Harness.join(bob)
 	advance(1)
+	-- Give Bob the quest, whatever today's three are.
+	local quests = { day = profileOf(bob).quests.day, list = { { id = "hide", progress = 0, claimed = false } } }
+	local changed = table.clone(profileOf(bob))
+	changed.quests = quests
+	PlayerData.set(PlayerData.get(bob), changed)
+	local function countedHides()
+		return profileOf(bob).quests.list[1].progress
+	end
 	waitForPhase("Stir")
 	local shelter = Layout.alcoves()[1]
 	Harness.moveTo(bob, shelter.side * (Layout.HalfWidth + 9), shelter.z)
 	grab(alice, 1)
+	advance(0.6)
+	local escape = arrowTarget()
+	assert(escape and (escape.Z > 0 or Layout.isSheltered(escape.X, escape.Z)), "no arrow to safety")
 	waitForPhase("Rest")
 	equal(Harness.isAlive(alice), false)
 	equal(alice:GetAttribute("EggsCarried"), 0)
 	equal(Harness.isAlive(bob), true)
+	equal(countedHides(), 1, "hiding counts once per fire")
 	advance(5)
 	equal(Harness.isAlive(alice), true, "respawned")
 	equal(alice.Character.Humanoid.WalkSpeed, Config.BaseWalkSpeed)

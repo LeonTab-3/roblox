@@ -10,8 +10,10 @@ local Format = require(ReplicatedStorage.Shared.Format)
 local Monetization = require(ReplicatedStorage.Shared.Monetization)
 local Profile = require(ReplicatedStorage.Shared.Profile)
 
+local DailyPanel = require(script.Parent.DailyPanel)
 local Hud = require(script.Parent.Hud)
 local Icons = require(script.Parent.Icons)
+local Rows = require(script.Parent.Rows)
 local Sounds = require(script.Parent.Sounds)
 local Ui = require(script.Parent.Ui)
 local Windows = require(script.Parent.Windows)
@@ -20,7 +22,6 @@ local actionRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Act
 local player = Players.LocalPlayer
 
 local MAX_PIPS = 10
-local ROW_HEIGHT, ROW_GAP = 88, 12
 local INDEX_COLUMNS, INDEX_CARD, INDEX_GAP = 3, Vector2.new(166, 162), 13
 local PROGRESS_HEIGHT = 36
 local REBIRTH_LINE, REBIRTH_BUTTON, REBIRTH_GAP = 66, 78, 14
@@ -33,59 +34,6 @@ local UPGRADE_LOOKS: { [string]: { icon: string, color: Color3 } } = {
 local PASS_ICONS = { doubleCash = "coin", bigBackpack = "backpack" }
 
 local Panels = {}
-
-type Row = { card: Frame, title: TextLabel, detail: TextLabel, button: Ui.Button }
-
-local function createRow(parent: Instance, order: number, icon: string, tileColor: Color3, onClick: () -> ()): Row
-	local card = Ui.frame({
-		LayoutOrder = order,
-		Size = UDim2.new(1, 0, 0, ROW_HEIGHT),
-		BackgroundColor3 = Ui.Colors.Card,
-		Parent = parent,
-	}, { Ui.corner(20), Ui.outline(3.5), Ui.shine(0.08) })
-	local tile = Ui.frame({
-		Position = UDim2.fromOffset(10, 10),
-		Size = UDim2.fromOffset(68, 68),
-		BackgroundColor3 = tileColor,
-		Parent = card,
-	}, { Ui.corner(16), Ui.outline(3), Ui.shine(0.2) })
-	Icons.add(icon, tile, { Size = UDim2.fromScale(1, 1), ZIndex = 2 })
-	local title = Ui.text({
-		Position = UDim2.fromOffset(92, 10),
-		Size = UDim2.new(1, -256, 0, 28),
-		Parent = card,
-	})
-	local detail = Ui.text({
-		Position = UDim2.fromOffset(92, 38),
-		Size = UDim2.new(1, -256, 0, 20),
-		TextColor3 = Color3.fromRGB(150, 104, 70),
-		Parent = card,
-	})
-	local button = Ui.button({
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -12, 0.5, 0),
-		Size = UDim2.fromOffset(140, 60),
-		Parent = card,
-	}, Ui.Colors.Green, "", onClick)
-	return { card = card, title = title, detail = detail, button = button }
-end
-
-local function setButton(button: Ui.Button, text: string, color: Color3)
-	(button.label :: TextLabel).Text = text
-	Ui.paint(button, color)
-end
-
-local function addList(body: Instance, padding: number?)
-	Ui.make("UIListLayout", {
-		Padding = UDim.new(0, padding or ROW_GAP),
-		SortOrder = Enum.SortOrder.LayoutOrder,
-		Parent = body,
-	})
-end
-
-local function fitRows(window: Windows.Window, count: number)
-	Windows.setContentHeight(window, count * (ROW_HEIGHT + ROW_GAP) - ROW_GAP)
-end
 
 -- Upgrades ---------------------------------------------------------------------------------
 
@@ -129,12 +77,12 @@ end
 
 local function buildUpgrades()
 	local window = Windows.create("Upgrades", "UPGRADES", "arrow", Ui.Colors.Green)
-	addList(window.body)
-	fitRows(window, #Config.UpgradeOrder)
-	local rows: { [string]: { row: Row, pips: { Frame }, level: number? } } = {}
+	Rows.addList(window.body)
+	Rows.fit(window, #Config.UpgradeOrder)
+	local rows: { [string]: { row: Rows.Row, pips: { Frame }, level: number? } } = {}
 	for order, kind in Config.UpgradeOrder do
 		local look = UPGRADE_LOOKS[kind]
-		local row = createRow(window.body, order, look.icon, look.color, function()
+		local row = Rows.create(window.body, order, look.icon, look.color, function()
 			actionRemote:FireServer("upgrade", kind)
 		end)
 		local levels = (Config.Upgrades :: any)[kind].maxLevel
@@ -148,7 +96,7 @@ local function buildUpgrades()
 			row.title.Text = `{definition.name}  Lv {level}`
 			row.detail.Text = describeUpgrade(kind, level)
 			local affordable = cost ~= nil and state.cash >= cost
-			setButton(
+			Rows.setButton(
 				row.button,
 				if cost then Format.cash(cost) else "MAX",
 				if affordable then Ui.Colors.Green elseif cost then Ui.Colors.Grey else Ui.Colors.Gold
@@ -205,9 +153,9 @@ end
 
 local function buildIndex()
 	local window = Windows.create("Index", "DRAGON INDEX", "book", Ui.Colors.Blue)
-	addList(window.body)
+	Rows.addList(window.body)
 	local gridHeight = math.ceil(#Config.SpeciesList / INDEX_COLUMNS) * (INDEX_CARD.Y + INDEX_GAP)
-	Windows.setContentHeight(window, PROGRESS_HEIGHT + ROW_GAP + gridHeight)
+	Windows.setContentHeight(window, PROGRESS_HEIGHT + Rows.Gap + gridHeight)
 	local progress = Ui.frame({
 		LayoutOrder = 1,
 		Size = UDim2.new(1, 0, 0, PROGRESS_HEIGHT),
@@ -256,7 +204,8 @@ local function buildIndex()
 			cards[species.id] = createIndexCard(grid, order, species, known)
 		end
 		fill.Size = UDim2.fromScale(found / #Config.SpeciesList, 1)
-		progressLabel.Text = `{found} / {#Config.SpeciesList} dragons found`
+		local bonus = math.floor(Profile.completeZones(state.index) * Config.IndexZoneBonus * 100 + 0.5)
+		progressLabel.Text = `{found}/{#Config.SpeciesList} found   Full rows: +{bonus}% cash`
 	end
 end
 
@@ -264,7 +213,7 @@ end
 
 local function buildRebirth()
 	local window = Windows.create("Rebirth", "REBIRTH", "flame", Ui.Colors.Pink)
-	addList(window.body, REBIRTH_GAP)
+	Rows.addList(window.body, REBIRTH_GAP)
 	Windows.setContentHeight(window, 3 * (REBIRTH_LINE + REBIRTH_GAP) + REBIRTH_BUTTON)
 	local function line(order: number, icon: string, color: Color3): TextLabel
 		local card = Ui.frame({
@@ -304,7 +253,7 @@ local function buildRebirth()
 			then `Dragon slots: {state.slots} → {state.slots + 1}`
 			else "You have every dragon slot!"
 		keepLine.Text = "Dragons stay. Cash and upgrades start over."
-		setButton(
+		Rows.setButton(
 			button,
 			`REBIRTH for {Format.cash(state.rebirthCost)}`,
 			if state.cash >= state.rebirthCost then Ui.Colors.Pink else Ui.Colors.Grey
@@ -334,12 +283,12 @@ local function buildShop(): boolean
 		return false
 	end
 	local window = Windows.create("Shop", "SHOP", "gem", Ui.Colors.Purple)
-	addList(window.body)
-	fitRows(window, #passes + #products)
-	local passRows: { [string]: Row } = {}
+	Rows.addList(window.body)
+	Rows.fit(window, #passes + #products)
+	local passRows: { [string]: Rows.Row } = {}
 	for order, entry in passes do
 		local icon = PASS_ICONS[entry.key] or "gem"
-		local row = createRow(window.body, order, icon, Ui.Colors.Purple, function()
+		local row = Rows.create(window.body, order, icon, Ui.Colors.Purple, function()
 			MarketplaceService:PromptGamePassPurchase(player, entry.offer.id)
 		end)
 		row.title.Text = entry.offer.name
@@ -348,17 +297,17 @@ local function buildShop(): boolean
 	end
 	local productRows = {}
 	for order, entry in products do
-		local row = createRow(window.body, 100 + order, "coin", Ui.Colors.Green, function()
+		local row = Rows.create(window.body, 100 + order, "coin", Ui.Colors.Green, function()
 			MarketplaceService:PromptProductPurchase(player, entry.offer.id)
 		end)
 		row.title.Text = entry.offer.name
-		setButton(row.button, "BUY", Ui.Colors.Green)
+		Rows.setButton(row.button, "BUY", Ui.Colors.Green)
 		table.insert(productRows, { row = row, offer = entry.offer })
 	end
 	window.update = function(state)
 		for key, row in passRows do
 			local owned = state.passes[key] == true
-			setButton(row.button, if owned then "OWNED" else "BUY", if owned then Ui.Colors.Gold else Ui.Colors.Green)
+			Rows.setButton(row.button, if owned then "OWNED" else "BUY", if owned then Ui.Colors.Gold else Ui.Colors.Green)
 		end
 		for _, entry in productRows do
 			local amount = math.max(entry.offer.minimum, math.floor(state.income * entry.offer.incomeSeconds))
@@ -372,12 +321,12 @@ end
 
 local function buildSettings()
 	local window = Windows.create("Settings", "SETTINGS", "gear", Ui.Colors.Orange)
-	addList(window.body)
-	fitRows(window, 2)
+	Rows.addList(window.body)
+	Rows.fit(window, 2)
 	local enabled: { [string]: boolean } = {}
-	local rows: { [string]: Row } = {}
+	local rows: { [string]: Rows.Row } = {}
 	local function show(key: string)
-		setButton(
+		Rows.setButton(
 			rows[key].button,
 			if enabled[key] then "ON" else "OFF",
 			if enabled[key] then Ui.Colors.Green else Ui.Colors.Red
@@ -388,7 +337,7 @@ local function buildSettings()
 		{ key = "effects", icon = "speaker", title = "Sounds", detail = "Crunches, pops and snoring" },
 	} do
 		local key = entry.key
-		rows[key] = createRow(window.body, order, entry.icon, Ui.Colors.CardShade, function()
+		rows[key] = Rows.create(window.body, order, entry.icon, Ui.Colors.CardShade, function()
 			enabled[key] = not enabled[key]
 			show(key)
 			Sounds.setEnabled(key, enabled[key])
@@ -410,6 +359,7 @@ function Panels.start()
 	buildIndex()
 	buildRebirth()
 	buildSettings()
+	DailyPanel.build()
 	local function opener(name: string): () -> ()
 		return function()
 			Windows.toggle(name)
@@ -421,6 +371,7 @@ function Panels.start()
 	if buildShop() then
 		Hud.addButton("Shop", "gem", Ui.Colors.Purple, opener("Shop"))
 	end
+	Hud.addButton("Daily", "gift", Ui.Colors.Gold, opener("Daily"))
 	Hud.addButton("Settings", "gear", Ui.Colors.Orange, opener("Settings"))
 end
 

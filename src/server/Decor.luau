@@ -9,6 +9,8 @@ local Layout = require(ReplicatedStorage.Shared.Layout)
 
 local Parts = require(script.Parent.Parts)
 
+local MEDALS = { Color3.fromRGB(255, 214, 70), Color3.fromRGB(226, 234, 244), Color3.fromRGB(240, 164, 100) }
+
 local Decor = {}
 
 local rgb = Color3.fromRGB
@@ -147,6 +149,63 @@ function Decor.stall(parent: Instance, position: Vector3, facing: number, title:
 	prompt:SetAttribute("Panel", panel)
 	prompt.Parent = counter
 	model.Parent = parent
+end
+
+-- The big wooden board for the best players. Returns one label per place.
+function Decor.leaderboard(parent: Instance, origin: CFrame, places: number): { TextLabel }
+	local model = Instance.new("Model")
+	model.Name = "Leaderboard"
+	for _, x in { -13, 13 } do
+		Parts.part(model, {
+			name = "Post",
+			size = Vector3.new(1.6, 24, 1.6),
+			cframe = origin * CFrame.new(x, 12, 0.6),
+			color = DARK_WOOD,
+			material = Enum.Material.Wood,
+		})
+	end
+	local title = Parts.part(model, {
+		name = "Title",
+		size = Vector3.new(28, 4, 1.2),
+		cframe = origin * CFrame.new(0, 23, 0),
+		color = DARK_WOOD,
+		material = Enum.Material.Wood,
+	})
+	Parts.sign(title, Enum.NormalId.Front, "TOP DRAGON LAIRS", Color3.fromRGB(255, 208, 70))
+	local board = Parts.part(model, {
+		name = "Board",
+		size = Vector3.new(25, 18, 0.8),
+		cframe = origin * CFrame.new(0, 12, 0),
+		color = WOOD,
+		material = Enum.Material.WoodPlanks,
+	})
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 24
+	gui.LightInfluence = 0
+	gui.Parent = board
+	local labels = {}
+	for place = 1, places do
+		local label = Instance.new("TextLabel")
+		label.Name = "Place" .. place
+		label.Position = UDim2.fromScale(0.05, 0.03 + (place - 1) * 0.94 / places)
+		label.Size = UDim2.fromScale(0.9, 0.86 / places)
+		label.BackgroundTransparency = 1
+		label.Font = Enum.Font.FredokaOne
+		label.TextScaled = true
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		label.TextColor3 = MEDALS[place] or Color3.new(1, 1, 1)
+		label.Text = `{place}. ...`
+		label.Parent = gui
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness = 3
+		stroke.Color = Color3.fromRGB(60, 34, 24)
+		stroke.Parent = label
+		table.insert(labels, label)
+	end
+	model.Parent = parent
+	return labels
 end
 
 -- Zone themes ------------------------------------------------------------------------------

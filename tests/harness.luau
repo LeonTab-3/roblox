@@ -251,6 +251,36 @@ roblox.implementMethod("DataStoreService", "GetDataStore", function(_, name)
 	}
 end)
 
+-- Sorted lists of whole numbers, like the real service.
+roblox.implementMethod("DataStoreService", "GetOrderedDataStore", function(_, name)
+	Harness.stores[name] = Harness.stores[name] or {}
+	local data = Harness.stores[name]
+	return {
+		SetAsync = function(_, key, value)
+			if Harness.storeFails then
+				error("simulated DataStore outage")
+			end
+			assert(value == math.floor(value), "ordered stores only take whole numbers")
+			data[key] = value
+		end,
+		GetSortedAsync = function(_, ascending, size)
+			assert(size >= 1 and size <= 100)
+			local entries = {}
+			for key, value in data do
+				table.insert(entries, { key = key, value = value })
+			end
+			table.sort(entries, function(a, b)
+				return if ascending then a.value < b.value else a.value > b.value
+			end)
+			return {
+				GetCurrentPage = function()
+					return { table.unpack(entries, 1, size) }
+				end,
+			}
+		end,
+	}
+end)
+
 -- Players -------------------------------------------------------------------------------------
 
 local players = {}
@@ -266,6 +296,9 @@ roblox.implementMethod("Players", "GetPlayerByUserId", function(_, userId)
 		end
 	end
 	return nil
+end)
+roblox.implementMethod("Players", "GetNameFromUserIdAsync", function(_, userId)
+	return "User" .. userId
 end)
 roblox.implementMethod("Player", "GetMouse", function()
 	return Harness.mouse
