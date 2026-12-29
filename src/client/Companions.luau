@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Models = require(ReplicatedStorage.Shared.Models)
 
+local Motion = require(script.Parent.Motion)
 local Ui = require(script.Parent.Ui)
 
 local SIZE = 0.62
@@ -17,7 +18,7 @@ local SNAP_DISTANCE = 45 -- after a respawn it appears next to you instead of ra
 local FOLLOW_SPEED = 5
 local TURN_DISTANCE = 0.6
 
-type Companion = { key: string, model: Model, position: Vector3, facing: CFrame }
+type Companion = { key: string, model: Model, rig: Motion.Rig, position: Vector3, facing: CFrame }
 
 local Companions = {}
 
@@ -40,7 +41,7 @@ local function create(key: string, at: Vector3): Companion?
 	end
 	local model = Models.dragonling(species, if parts[2] ~= "" then parts[2] else nil, SIZE)
 	model.Parent = folder
-	return { key = key, model = model, position = at, facing = CFrame.new() }
+	return { key = key, model = model, rig = Motion.rig(model), position = at, facing = CFrame.new() }
 end
 
 local function follow(companion: Companion, root: BasePart, dt: number, now: number)
@@ -57,7 +58,7 @@ local function follow(companion: Companion, root: BasePart, dt: number, now: num
 		companion.facing = companion.facing:Lerp(CFrame.lookAt(Vector3.zero, flat), math.min(1, dt * 10))
 	end
 	local hop = if isRunning then math.abs(math.sin(now * 11)) * 0.9 else math.abs(math.sin(now * 2.5)) * 0.12
-	companion.model:PivotTo(CFrame.new(companion.position + Vector3.new(0, hop, 0)) * companion.facing)
+	Motion.place(companion.rig, CFrame.new(companion.position + Vector3.new(0, hop, 0)) * companion.facing)
 end
 
 local function update(player: Player, eye: Vector3, dt: number, now: number)

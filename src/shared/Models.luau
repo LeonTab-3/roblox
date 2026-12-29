@@ -80,10 +80,19 @@ local function addCracks(model: Model)
 	end
 end
 
-function Models.egg(species: Config.Species): Model
+local function addSparkles(model: Model, partName: string, color: Color3)
+	local sparkles = Instance.new("Sparkles")
+	sparkles.SparkleColor = color
+	sparkles.Parent = model:FindFirstChild(partName)
+end
+
+-- Eggs only have a mutation when it is already decided, like the golden one from the event.
+function Models.egg(species: Config.Species, mutationId: string?): Model
 	local model = newModel("Egg")
 	local rarityColor = Config.RarityColors[species.rarity]
-	blob(model, "Shell", Vector3.new(2.5, 3.2, 2.5), CFrame.new(0, 1.6, 0), { color = species.color })
+	local mutation = Config.MutationById[mutationId or ""]
+	local color = if mutation and mutation.color then mutation.color else species.color
+	blob(model, "Shell", Vector3.new(2.5, 3.2, 2.5), CFrame.new(0, 1.6, 0), { color = color })
 	for index = 0, 4 do
 		local angle = index * math.pi * 2 / 5
 		local height = 1.1 + (index % 3) * 0.5
@@ -99,6 +108,9 @@ function Models.egg(species: Config.Species): Model
 	)
 	blob(model, "Shine", Vector3.new(0.5, 0.8, 0.3), CFrame.new(-0.55, 2.35, -0.86), { color = WHITE, transparency = 0.25 })
 	addCracks(model)
+	if mutation and mutation.color then
+		addSparkles(model, "Shell", mutation.color)
+	end
 	return model
 end
 
@@ -190,9 +202,7 @@ function Models.dragonling(species: Config.Species, mutationId: string?, size: n
 	addLimbs(model, body, accent, s)
 
 	if mutation and mutation.color then
-		local sparkles = Instance.new("Sparkles")
-		sparkles.SparkleColor = mutation.color
-		sparkles.Parent = model:FindFirstChild("Body")
+		addSparkles(model, "Body", mutation.color)
 	end
 	return model
 end

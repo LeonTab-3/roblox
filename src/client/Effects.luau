@@ -9,12 +9,14 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Layout = require(ReplicatedStorage.Shared.Layout)
 
 local BaseView = require(script.Parent.BaseView)
+local Motion = require(script.Parent.Motion)
 local Sounds = require(script.Parent.Sounds)
 local Ui = require(script.Parent.Ui)
 
 local player = Players.LocalPlayer
 
-local BOB_DISTANCE = 130
+local BOB_DISTANCE = 90
+local TAP_PART = "Anchor" -- holds the label and catches taps, so it must not move
 local SHAKE_DISTANCE = 300
 local WIGGLE_SECONDS = 0.45
 local APPEAR_SECONDS = 0.4
@@ -33,8 +35,8 @@ local eyes: { BasePart } = {}
 local throat: BasePart
 local jaw: BasePart
 local jawRest: CFrame
-local baseCFrames: { [Model]: CFrame } = {}
-local appearedAt: { [Model]: number } = {}
+type Pet = { base: CFrame, appearedAt: number, rig: Motion.Rig? }
+local pets: { [Model]: Pet } = {}
 local snore: Sound
 local sleepText: TextLabel
 local lastPhase = "Sleep"
@@ -131,8 +133,7 @@ end
 local function trackPets()
 	local function track(instance: Instance)
 		if instance:IsA("Model") and instance.Name == "Pet" and instance:GetAttribute("Bob") then
-			baseCFrames[instance] = instance:GetPivot()
-			appearedAt[instance] = os.clock()
+			pets[instance] = { base = instance:GetPivot(), appearedAt = os.clock(), rig = nil }
 		end
 	end
 	local map = Workspace:WaitForChild("Map")
@@ -141,8 +142,7 @@ local function trackPets()
 	end
 	map.DescendantAdded:Connect(track)
 	map.DescendantRemoving:Connect(function(instance)
-		baseCFrames[instance :: any] = nil
-		appearedAt[instance :: any] = nil
+		pets[instance :: any] = nil
 	end)
 end
 
@@ -167,12 +167,15 @@ local function animatePets(now: number)
 		return
 	end
 	local eye, clock = camera.CFrame.Position, os.clock()
-	for model, base in baseCFrames do
-		if (base.Position - eye).Magnitude < BOB_DISTANCE then
-			local phase = now * 3 + base.Position.X + base.Position.Z
-			local rise = math.clamp((clock - appearedAt[model]) / APPEAR_SECONDS, 0, 1)
+	for model, pet in pets do
+		local position = pet.base.Position
+		if (position - eye).Magnitude < BOB_DISTANCE then
+			-- Not when it was added: its parts may still have been on their way then.
+			local rig = pet.rig or Motion.rig(model, TAP_PART)
+			pet.rig = rig
+			local rise = math.clamp((clock - pet.appearedAt) / APPEAR_SECONDS, 0, 1)
 			local drop = CFrame.new(0, (1 - rise) ^ 2 * 5, 0)
-			model:PivotTo(base * drop * petOffset(model, phase, clock))
+			Motion.place(rig, pet.base * drop * petOffset(model, now * 3 + position.X + position.Z, clock))
 		end
 	end
 end

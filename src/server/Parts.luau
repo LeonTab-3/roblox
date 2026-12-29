@@ -14,7 +14,17 @@ export type Options = {
 	disc: boolean?, -- an upright cylinder; size is (diameter, height, diameter)
 }
 
+local SHADOW_MIN_LENGTH = 4
+local SHADOW_MIN_THICKNESS = 1
+
 local Parts = {}
+
+-- Shadows of small or flat parts are hardly seen but cost as much as big ones.
+local function castsShadow(size: Vector3): boolean
+	local longest = math.max(size.X, size.Y, size.Z)
+	local thinnest = math.min(size.X, size.Y, size.Z)
+	return longest >= SHADOW_MIN_LENGTH and thinnest >= SHADOW_MIN_THICKNESS
+end
 
 function Parts.part(parent: Instance, options: Options): BasePart
 	local part = Instance.new((options.class or "Part") :: any) :: BasePart
@@ -27,6 +37,7 @@ function Parts.part(parent: Instance, options: Options): BasePart
 	part.Anchored = true
 	part.CanCollide = options.collide ~= false
 	part.CanTouch = false
+	part.CastShadow = castsShadow(options.size)
 	part.TopSurface = Enum.SurfaceType.Smooth
 	part.BottomSurface = Enum.SurfaceType.Smooth
 	if options.round then

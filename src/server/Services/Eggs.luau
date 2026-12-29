@@ -16,8 +16,17 @@ local PlayerData = require(script.Parent.PlayerData)
 
 local GRAB_RANGE = 18
 local MIN_NEST_DISTANCE = 13
+local BEACON_HEIGHT = 70
 
-type Nest = { zone: number, base: BasePart, position: Vector3, species: string?, model: Model?, respawnAt: number }
+type Nest = {
+	zone: number,
+	base: BasePart,
+	position: Vector3,
+	species: string?,
+	mutation: string?,
+	model: Model?,
+	respawnAt: number,
+}
 
 local Eggs = {}
 
@@ -46,7 +55,7 @@ local function pickSpecies(zone: number): Config.Species
 	return last :: Config.Species
 end
 
-local function addLabel(anchor: BasePart, species: Config.Species)
+local function addLabel(anchor: BasePart, species: Config.Species, mutation: Config.Mutation?)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "EggLabel"
 	gui.Size = UDim2.fromOffset(170, 52)
@@ -63,7 +72,13 @@ local function addLabel(anchor: BasePart, species: Config.Species)
 	stroke.Thickness = 2.5
 	stroke.Color = Color3.fromRGB(60, 34, 24)
 	stroke.Parent = label
-	label.Text = `{species.name}\n{Format.cash(species.income)}/s`
+	if mutation then
+		gui.MaxDistance = 200
+		label.TextColor3 = mutation.color or label.TextColor3
+		label.Text = `{mutation.name} {species.name}\n{Format.cash(species.income * mutation.multiplier)}/s`
+	else
+		label.Text = `{species.name}\n{Format.cash(species.income)}/s`
+	end
 	label.Parent = gui
 end
 
@@ -73,6 +88,7 @@ local function clear(nest: Nest)
 	end
 	nest.model = nil
 	nest.species = nil
+	nest.mutation = nil
 	nest.respawnAt = os.clock() + random:NextNumber(Config.NestRespawnMin, Config.NestRespawnMax)
 end
 
@@ -94,9 +110,11 @@ function Eggs.grab(player: Player, nest: Nest)
 		Net.notify(player, "Backpack full! Bring your eggs home first.", "bad")
 		return
 	end
+	local mutation = nest.mutation
 	clear(nest)
 	Carry.addEgg(player, {
 		species = speciesId,
+		mutation = mutation,
 		startedAt = os.clock(),
 		from = { x = nest.position.X, z = nest.position.Z },
 	})
@@ -104,12 +122,32 @@ function Eggs.grab(player: Player, nest: Nest)
 	session.dirty = true
 end
 
-local function spawn(nest: Nest)
+-- A pillar of light that can be seen from the far end of the canyon.
+local function addBeacon(model: Model, position: Vector3, color: Color3)
+	local beacon = Parts.part(model, {
+		name = "Beacon",
+		size = Vector3.new(2, BEACON_HEIGHT, 2),
+		cframe = CFrame.new(position + Vector3.new(0, BEACON_HEIGHT / 2, 0)),
+		color = color,
+		material = Enum.Material.Neon,
+		transparency = 0.55,
+		collide = false,
+		disc = true,
+	})
+	beacon.CanQuery = false
+	beacon.CastShadow = false
+end
+
+local function spawn(nest: Nest, mutationId: string?)
+	local mutation = Config.MutationById[mutationId or ""]
 	local species = pickSpecies(nest.zone)
-	local model = Models.egg(species)
+	local model = Models.egg(species, mutationId)
 	model:PivotTo(CFrame.new(nest.position))
 	local shell = model:FindFirstChild("Shell") :: BasePart
-	addLabel(shell, species)
+	addLabel(shell, species, mutation)
+	if mutation and mutation.color then
+		addBeacon(model, nest.position, mutation.color)
+	end
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Grab"
@@ -123,6 +161,7 @@ local function spawn(nest: Nest)
 	end)
 
 	nest.species = species.id
+	nest.mutation = mutationId
 	nest.model = model
 	model.Parent = folder
 end
@@ -173,6 +212,7 @@ local function placeNest(zone: number)
 		base = base,
 		position = Vector3.new(x, 0.8, z),
 		species = nil,
+		mutation = nil,
 		model = nil,
 		respawnAt = 0,
 	})
@@ -197,6 +237,30 @@ function Eggs.start(map: Instance)
 		end
 	end
 	Eggs.step()
+end
+
+function Eggs.hasMutated(): boolean
+	for _, nest in nests do
+		if nest.mutation then
+			return true
+		end
+	end
+	return false
+end
+
+-- Swaps the egg of a random nest in this zone for one whose mutation is already decided.
+function Eggs.spawnMutated(zone: number, mutationId: string)
+	local inZone = {}
+	for _, nest in nests do
+		if nest.zone == zone then
+			table.insert(inZone, nest)
+		end
+	end
+	local nest = inZone[math.min(#inZone, math.floor(random:NextNumber(0, #inZone)) + 1)]
+	if nest.model then
+		nest.model:Destroy()
+	end
+	spawn(nest, mutationId)
 end
 
 function Eggs.nests(): { Nest }

@@ -13,9 +13,11 @@ local Net = require(script.Net)
 local BloodMoon = require(script.Services.BloodMoon)
 local Bonk = require(script.Services.Bonk)
 local Carry = require(script.Services.Carry)
+local Codes = require(script.Services.Codes)
 local Daily = require(script.Services.Daily)
 local Dragon = require(script.Services.Dragon)
 local Eggs = require(script.Services.Eggs)
+local GoldenEgg = require(script.Services.GoldenEgg)
 local Leaderboard = require(script.Services.Leaderboard)
 local PlayerData = require(script.Services.PlayerData)
 local Plots = require(script.Services.Plots)
@@ -176,6 +178,12 @@ actions.claimQuest = function(player, session, questId)
 	end
 end
 
+actions.code = function(player, session, input)
+	if type(input) == "string" then
+		Codes.redeem(player, session, input)
+	end
+end
+
 local function onAction(player: Player, name: any, argument: any)
 	local session = PlayerData.get(player)
 	local handler = if type(name) == "string" then actions[name] else nil
@@ -247,6 +255,7 @@ every(0.5, respawnStep)
 every(1, Plots.tick)
 every(1, Eggs.step)
 every(1, Daily.step)
+every(1, GoldenEgg.step)
 every(1, BloodMoon.step)
 every(1, function()
 	table.clear(actionBudget)

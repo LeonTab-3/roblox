@@ -21,6 +21,7 @@ export type Profile = {
 	settings: { [string]: boolean },
 	gift: { day: number, streak: number }, -- day of the last claim, days in a row
 	quests: { day: number, list: { Quest } },
+	codes: { [string]: boolean }, -- the ones already used
 	lastSeen: number,
 }
 
@@ -56,6 +57,7 @@ function Profile.new(now: number): Profile
 		settings = Profile.defaultSettings(),
 		gift = { day = 0, streak = 0 },
 		quests = { day = 0, list = {} },
+		codes = {},
 		lastSeen = now,
 	}
 end
@@ -88,6 +90,16 @@ local function cleanPets(raw: any): ({ Pet }, number)
 		})
 	end
 	return pets, highest
+end
+
+local function cleanCodes(raw: any): { [string]: boolean }
+	local codes = {}
+	for code, used in if type(raw) == "table" then raw else {} do
+		if type(code) == "string" and used == true then
+			codes[code] = true
+		end
+	end
+	return codes
 end
 
 local function cleanGift(raw: any): { day: number, streak: number }
@@ -143,6 +155,7 @@ function Profile.fromSave(raw: any, now: number): Profile
 		settings = settings,
 		gift = cleanGift(raw.gift),
 		quests = cleanQuests(raw.quests),
+		codes = cleanCodes(raw.codes),
 		cash = cleanNumber(raw.cash, 0, math.huge),
 		pending = cleanNumber(raw.pending, 0, math.huge),
 		rebirths = math.floor(cleanNumber(raw.rebirths, 0, 1000)),

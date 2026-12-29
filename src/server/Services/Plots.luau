@@ -265,12 +265,13 @@ local function deliverEggs(player: Player, session: PlayerData.Session)
 		local pet: Profile.Pet = {
 			id = 0,
 			species = egg.species,
+			mutation = egg.mutation,
 			hatchAt = os.time() + Config.Zones[species.zone].hatchSeconds,
 		}
 		local profile, result = Profile.addPet(session.profile, pet, Carry.stolenFrom(player))
 		PlayerData.set(session, profile)
 		if result.kind == "added" then
-			Net.notify(player, `{species.name} egg is hatching!`, "good", "deliver")
+			Net.notify(player, `{petName(pet)} egg is hatching!`, "good", "deliver")
 		else
 			local sold = petName(result.sold :: Profile.Pet)
 			Net.notify(player, `Base full: sold {sold} for {Format.cash(result.cash)}`, "info", "collect")

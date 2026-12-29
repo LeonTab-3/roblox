@@ -319,10 +319,38 @@ end
 
 -- Settings ---------------------------------------------------------------------------------
 
+local function buildCodeRow(body: Instance, order: number)
+	local box: TextBox
+	local row = Rows.create(body, order, "gift", Ui.Colors.CardShade, function()
+		if box.Text ~= "" then
+			actionRemote:FireServer("code", box.Text)
+			box.Text = ""
+		end
+	end)
+	row.card.Name = "Code"
+	row.title.Text = "Got a code?"
+	row.detail:Destroy()
+	Rows.setButton(row.button, "REDEEM", Ui.Colors.Green)
+	box = Ui.make("TextBox", {
+		Position = UDim2.fromOffset(92, 42),
+		Size = UDim2.new(1, -262, 0, 34),
+		BackgroundColor3 = Ui.Colors.CardShade,
+		BorderSizePixel = 0,
+		Font = Enum.Font.FredokaOne,
+		TextSize = 20,
+		TextColor3 = Ui.Colors.Ink,
+		PlaceholderText = "Type it here",
+		PlaceholderColor3 = Color3.fromRGB(150, 104, 70),
+		Text = "",
+		ClearTextOnFocus = false,
+		Parent = row.card,
+	}, { Ui.corner(12), Ui.outline(2.5) })
+end
+
 local function buildSettings()
 	local window = Windows.create("Settings", "SETTINGS", "gear", Ui.Colors.Orange)
 	Rows.addList(window.body)
-	Rows.fit(window, 2)
+	Rows.fit(window, 3)
 	local enabled: { [string]: boolean } = {}
 	local rows: { [string]: Rows.Row } = {}
 	local function show(key: string)
@@ -346,6 +374,7 @@ local function buildSettings()
 		rows[key].title.Text = entry.title
 		rows[key].detail.Text = entry.detail
 	end
+	buildCodeRow(window.body, 3)
 	window.update = function(state)
 		for key in rows do
 			enabled[key] = state.settings[key]

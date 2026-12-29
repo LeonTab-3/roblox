@@ -186,6 +186,12 @@ roblox.implementMethod("ParticleEmitter", "Emit", function() end)
 roblox.implementMethod("Camera", "WorldToScreenPoint", function()
 	return Vector3.new(400, 300, 10), true
 end)
+roblox.implementMethod("WorldRoot", "BulkMoveTo", function(_, parts, targets)
+	assert(#parts == #targets, "one target per part")
+	for index, part in parts do
+		part.CFrame = targets[index]
+	end
+end)
 roblox.implementMethod("Workspace", "GetServerTimeNow", function()
 	return EPOCH + now
 end)

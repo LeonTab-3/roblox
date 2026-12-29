@@ -302,4 +302,14 @@ test("gift and quest saves are kept, broken ones repaired", function()
 	equal(#broken.quests.list, 0)
 end)
 
+test("a code pays once, and that survives saving", function()
+	local payout = { seconds = 60, minimum = 500 }
+	local profile, amount = Rewards.redeemCode(Profile.new(0), "HELLO", payout, 1)
+	equal(amount, 500)
+	equal(profile.cash, 500)
+	local again = Profile.fromSave(profile, 0)
+	equal(select(2, Rewards.redeemCode(again, "HELLO", payout, 1)), 0)
+	equal(next(Profile.fromSave({ codes = { 5, HELLO = "x" } }, 0).codes), nil)
+end)
+
 process.exit(if Harness.finish() then 0 else 1)

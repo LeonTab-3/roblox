@@ -268,7 +268,7 @@ function PlotBuilder.showPet(
 	if isStolen then
 		model = Instance.new("Model")
 	elseif pet.hatchAt then
-		model = Models.egg(species)
+		model = Models.egg(species, pet.mutation)
 	else
 		model = Models.dragonling(species, pet.mutation)
 	end

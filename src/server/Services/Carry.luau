@@ -12,7 +12,7 @@ local Net = require(script.Parent.Parent.Net)
 local PlayerData = require(script.Parent.PlayerData)
 
 -- `startedAt` and `from` let the server check that the way home was really walked.
-export type Egg = { species: string, startedAt: number, from: Layout.Point }
+export type Egg = { species: string, mutation: string?, startedAt: number, from: Layout.Point }
 export type Theft = { victim: Player, petId: number, startedAt: number, from: Layout.Point }
 type Load = { eggs: { Egg }, theft: Theft?, visuals: { Model } }
 
@@ -84,7 +84,7 @@ end
 function Carry.addEgg(player: Player, egg: Egg)
 	local load = loadOf(player)
 	table.insert(load.eggs, egg)
-	show(player, Models.egg(Config.SpeciesById[egg.species]), 2.6 + (#load.eggs - 1) * 2.8)
+	show(player, Models.egg(Config.SpeciesById[egg.species], egg.mutation), 2.6 + (#load.eggs - 1) * 2.8)
 	Carry.refresh(player)
 end
 

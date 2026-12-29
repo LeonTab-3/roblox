@@ -121,6 +121,22 @@ function Rewards.claimQuest(profile: Profile.Profile, id: string, multiplier: nu
 	return replaceQuest(paid, index, { id = id, progress = quest.progress, claimed = true }), amount
 end
 
+-- Every code pays once per player.
+function Rewards.redeemCode(
+	profile: Profile.Profile,
+	code: string,
+	payout: Payout,
+	multiplier: number
+): (Profile.Profile, number)
+	if profile.codes[code] then
+		return profile, 0
+	end
+	local amount = Rewards.amount(payout, Profile.incomePerSecond(profile, multiplier))
+	local codes = table.clone(profile.codes)
+	codes[code] = true
+	return with(profile, { cash = profile.cash + amount, codes = codes }), amount
+end
+
 -- Whether anything is waiting to be picked up, for the badge on the button.
 function Rewards.hasClaim(gift: { day: number, streak: number }, quests: { Profile.Quest }, now: number): boolean
 	if Rewards.canClaimGift(gift, now) then

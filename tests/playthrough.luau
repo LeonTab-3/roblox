@@ -259,6 +259,55 @@ test("a delivered egg hatches, earns and pays out on the pad", function()
 	advance(3)
 end)
 
+test("a golden egg appears for everyone and hatches golden", function()
+	local golden
+	assert(Harness.advanceUntil(Config.GoldenEggEvery + 5, function()
+		for _, nest in Eggs.nests() do
+			if nest.mutation then
+				golden = nest
+			end
+		end
+		return golden ~= nil
+	end), "no golden egg")
+	equal(golden.zone, 1, "nobody here can reach other zones")
+	assert(golden.model:FindFirstChild("Beacon"))
+	assert(sawNotice("GOLDEN EGG"))
+	waitForPhase("Sleep")
+	Harness.moveTo(alice, golden.position.X, golden.position.Z)
+	press(golden.model:FindFirstChild("ProximityPrompt", true), alice)
+	equal(golden.mutation, nil)
+	Harness.moveTo(alice, 0, 20)
+	advance(8)
+	goHome(alice)
+	advance(Config.Zones[1].hatchSeconds + 3)
+	local pets = profileOf(alice).pets
+	local last = pets[#pets]
+	equal(last.mutation, "golden")
+	equal(last.hatchAt, nil)
+	PlayerData.set(PlayerData.get(alice), Profile.removePet(profileOf(alice), last.id))
+	Plots.render(alice)
+	advance(1)
+end)
+
+test("codes can be typed in once", function()
+	local body = alice.PlayerGui.Hud.Settings.Body
+	local box = body.Code:FindFirstChildOfClass("TextBox")
+	local button = body.Code:FindFirstChildOfClass("TextButton")
+	local before = profileOf(alice).cash
+	box.Text = " release "
+	click(button)
+	local paid = profileOf(alice).cash
+	assert(paid >= before + 500, "code was not paid")
+	box.Text = "RELEASE"
+	click(button)
+	box.Text = "nonsense"
+	click(button)
+	equal(profileOf(alice).cash, paid)
+	assert(sawNotice("already used"))
+	assert(sawNotice("does not exist"))
+	setCash(alice, before)
+end)
+
 test("the best dragon follows its owner", function()
 	local best = profileOf(alice).pets[1]
 	equal(alice:GetAttribute("Companion"), `{best.species}/{best.mutation or ""}`)
@@ -267,7 +316,7 @@ test("the best dragon follows its owner", function()
 	goHome(alice)
 	advance(2)
 	local position = alice.Character.HumanoidRootPart.Position
-	assert((folder:GetChildren()[1].WorldPivot.Position - position).Magnitude < 8, "left behind")
+	assert((folder:GetChildren()[1].Body.CFrame.Position - position).Magnitude < 8, "left behind")
 end)
 
 test("the leaderboard shows the best earners", function()
