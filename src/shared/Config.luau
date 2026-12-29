@@ -137,8 +137,11 @@ Config.MaxOfflineSeconds = 4 * 60 * 60
 Config.OfflineRate = 0.25
 
 Config.RebirthBaseCost = 250000000
-Config.RebirthCostGrowth = 12
+Config.RebirthCostGrowth = 4
 Config.RebirthBonus = 0.5
+
+-- This many equal dragons fuse into one with the next better mutation.
+Config.FusionCount = 3
 
 -- Every zone whose dragons are all in the index adds this much income.
 Config.IndexZoneBonus = 0.1

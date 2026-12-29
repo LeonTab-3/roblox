@@ -347,12 +347,29 @@ function Plots.step()
 	end
 end
 
-local function announceHatch(player: Player, pet: Profile.Pet, isNew: boolean)
+local function announceHatch(player: Player, pet: Profile.Pet, isNew: boolean, isFusion: boolean?)
 	local species = Config.SpeciesById[pet.species]
-	Net.Hatch:FireClient(player, { petId = pet.id, species = pet.species, mutation = pet.mutation, isNew = isNew })
+	Net.Hatch:FireClient(player, {
+		petId = pet.id,
+		species = pet.species,
+		mutation = pet.mutation,
+		isNew = isNew,
+		isFusion = isFusion == true,
+	})
 	if ANNOUNCED_RARITIES[species.rarity] or ANNOUNCED_MUTATIONS[pet.mutation or ""] then
-		Net.notifyAll(`✨ {player.DisplayName} hatched a {petName(pet)}!`, "epic")
+		Net.notifyAll(`✨ {player.DisplayName} {if isFusion then "fused" else "hatched"} a {petName(pet)}!`, "epic")
 	end
+end
+
+function Plots.fuse(player: Player, session: PlayerData.Session, species: string, mutation: string?)
+	local profile, born = Profile.fuse(session.profile, species, mutation, Carry.stolenFrom(player))
+	if not born then
+		Net.notify(player, `You need {Config.FusionCount} of the same dragon.`, "bad")
+		return
+	end
+	PlayerData.set(session, profile)
+	Plots.render(player)
+	announceHatch(player, born, false, true)
 end
 
 -- Income, hatching and labels, once per second.

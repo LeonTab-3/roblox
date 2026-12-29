@@ -72,6 +72,7 @@ local function sendState(player: Player, session: PlayerData.Session)
 		settings = profile.settings,
 		gift = profile.gift,
 		quests = profile.quests.list,
+		fusions = Profile.fusions(profile, Carry.stolenFrom(player)),
 	})
 	setStat(player, "Cash", Format.cash(profile.cash))
 	setStat(player, "Rebirths", tostring(profile.rebirths))
@@ -168,6 +169,15 @@ end
 actions.setting = function(_, session, change)
 	if type(change) == "table" and type(change.key) == "string" and type(change.enabled) == "boolean" then
 		PlayerData.set(session, Profile.setSetting(session.profile, change.key, change.enabled))
+	end
+end
+
+actions.fuse = function(player, session, choice)
+	if type(choice) ~= "table" or type(choice.species) ~= "string" then
+		return
+	end
+	if choice.mutation == nil or type(choice.mutation) == "string" then
+		Plots.fuse(player, session, choice.species, choice.mutation)
 	end
 end
 

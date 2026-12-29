@@ -11,8 +11,8 @@ local Net = require(script.Parent.Parent.Net)
 local PlayerData = require(script.Parent.PlayerData)
 
 local CODES: { [string]: { seconds: number, minimum: number } } = {
-	RELEASE = { seconds = 300, minimum = 500 },
-	SHHH = { seconds = 300, minimum = 500 },
+	RELEASE = { seconds = 300, minimum = 150 },
+	SHHH = { seconds = 300, minimum = 150 },
 }
 local MAX_LENGTH = 20
 

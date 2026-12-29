@@ -128,7 +128,7 @@ end
 
 test("every window opens, fills and closes", function()
 	local hud = alice.PlayerGui.Hud
-	for _, name in { "Upgrades", "Index", "Rebirth", "Shop", "Daily", "Settings" } do
+	for _, name in { "Upgrades", "Index", "Rebirth", "Shop", "Daily", "Fusion", "Settings" } do
 		local panel = hud:FindFirstChild(name)
 		click(hud:FindFirstChild("Open" .. name, true))
 		equal(panel.Visible, true, name)
@@ -290,6 +290,29 @@ test("a golden egg appears for everyone and hatches golden", function()
 	advance(1)
 end)
 
+test("the fusion window turns three dragons into one", function()
+	local before = profileOf(alice)
+	give(alice, "mossling", "mossling", "mossling")
+	advance(0.5)
+	local hud = alice.PlayerGui.Hud
+	click(hud:FindFirstChild("OpenFusion", true))
+	local row = hud.Fusion.Body:FindFirstChild("Fusion")
+	assert(row, "no row for the group")
+	click(row:FindFirstChildWhichIsA("TextButton", true))
+	advance(0.5)
+	local pets = profileOf(alice).pets
+	equal(#pets, #before.pets + 1)
+	equal(pets[#pets].mutation, "golden")
+	game.ReplicatedStorage.Remotes.Action:FireServer("fuse", { species = "mossling" })
+	game.ReplicatedStorage.Remotes.Action:FireServer("fuse", { species = 5, mutation = {} })
+	game.ReplicatedStorage.Remotes.Action:FireServer("fuse", "mossling")
+	equal(#profileOf(alice).pets, #before.pets + 1)
+	PlayerData.set(PlayerData.get(alice), before)
+	Plots.render(alice)
+	click(hud.Shade)
+	advance(8)
+end)
+
 test("codes can be typed in once", function()
 	local body = alice.PlayerGui.Hud.Settings.Body
 	local box = body.Code:FindFirstChildOfClass("TextBox")
@@ -298,7 +321,7 @@ test("codes can be typed in once", function()
 	box.Text = " release "
 	click(button)
 	local paid = profileOf(alice).cash
-	assert(paid >= before + 500, "code was not paid")
+	assert(paid >= before + 150, "code was not paid")
 	box.Text = "RELEASE"
 	click(button)
 	box.Text = "nonsense"

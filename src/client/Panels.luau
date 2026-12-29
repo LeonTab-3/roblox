@@ -11,6 +11,7 @@ local Monetization = require(ReplicatedStorage.Shared.Monetization)
 local Profile = require(ReplicatedStorage.Shared.Profile)
 
 local DailyPanel = require(script.Parent.DailyPanel)
+local FusionPanel = require(script.Parent.FusionPanel)
 local Hud = require(script.Parent.Hud)
 local Icons = require(script.Parent.Icons)
 local Rows = require(script.Parent.Rows)
@@ -389,6 +390,7 @@ function Panels.start()
 	buildRebirth()
 	buildSettings()
 	DailyPanel.build()
+	FusionPanel.build()
 	local function opener(name: string): () -> ()
 		return function()
 			Windows.toggle(name)
@@ -401,7 +403,8 @@ function Panels.start()
 		Hud.addButton("Shop", "gem", Ui.Colors.Purple, opener("Shop"))
 	end
 	Hud.addButton("Daily", "gift", Ui.Colors.Gold, opener("Daily"))
-	Hud.addButton("Settings", "gear", Ui.Colors.Orange, opener("Settings"))
+	Hud.addButton("Fusion", "star", Ui.Colors.Orange, opener("Fusion"))
+	Hud.addSmallButton("Settings", "gear", Ui.Colors.Cream, opener("Settings"))
 end
 
 return Panels

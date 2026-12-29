@@ -278,6 +278,7 @@ function Hud.update(state: any)
 	hintFrame.Visible = hint ~= ""
 	Hud.setBadge("Upgrades", canAfford(state))
 	Hud.setBadge("Rebirth", state.cash >= state.rebirthCost)
+	Hud.setBadge("Fusion", Profile.canFuse(state.fusions))
 	Hud.setBadge("Daily", Rewards.hasClaim(state.gift, state.quests, Workspace:GetServerTimeNow()))
 end
 
@@ -335,6 +336,17 @@ function Hud.addButton(name: string, icon: string, color: Color3, onClick: () ->
 		Parent = button.root,
 	}, { Ui.corner(14), Ui.outline(3) })
 	Ui.label({ Size = UDim2.fromScale(1, 1), ZIndex = 6, Text = "!", Parent = badges[name] }, 2)
+end
+
+-- For things nobody needs often: a small button next to the cash.
+function Hud.addSmallButton(name: string, icon: string, color: Color3, onClick: () -> ())
+	local button = Ui.button({
+		Name = "Open" .. name,
+		Position = UDim2.fromOffset(226, 3),
+		Size = UDim2.fromOffset(48, 48),
+		Parent = cashFrame, -- shares its scale on small screens
+	}, color, nil, onClick)
+	Icons.add(icon, button.face, { Size = UDim2.fromScale(1, 1), ZIndex = 3 })
 end
 
 function Hud.setBadge(name: string, visible: boolean)

@@ -17,7 +17,7 @@ local Sounds = require(script.Parent.Sounds)
 local Toasts = require(script.Parent.Toasts)
 local Ui = require(script.Parent.Ui)
 
-export type Hatch = { petId: number, species: string, mutation: string?, isNew: boolean }
+export type Hatch = { petId: number, species: string, mutation: string?, isNew: boolean, isFusion: boolean? }
 
 local BIG_RARITIES = { Epic = true, Legendary = true, Mythic = true, Secret = true }
 local MAX_QUEUE = 3
@@ -121,7 +121,7 @@ end
 
 local function describe(hatch: Hatch, species: Config.Species)
 	local mutation = Config.MutationById[hatch.mutation or ""]
-	newLabel.Text = if hatch.isNew then "NEW DRAGON!" elseif mutation then "MUTATION!" else "WOW!"
+	newLabel.Text = if hatch.isNew then "NEW DRAGON!" elseif hatch.isFusion then "FUSION!" elseif mutation then "MUTATION!" else "WOW!"
 	newLabel.TextColor3 = Ui.Colors.Gold
 	nameLabel.Text = species.name
 	rarityLabel.Text = if mutation then `{mutation.name} {species.rarity}` else species.rarity
@@ -209,7 +209,7 @@ function HatchShow.add(hatch: Hatch)
 	local species = Config.SpeciesById[hatch.species]
 	local mutation = Config.MutationById[hatch.mutation or ""]
 	local name = (if mutation then mutation.name .. " " else "") .. species.name
-	Toasts.show({ text = `{name} hatched!`, tone = if mutation then "epic" else "good" })
+	Toasts.show({ text = `{name} {if hatch.isFusion then "fused" else "hatched"}!`, tone = if mutation then "epic" else "good" })
 	Sounds.play("shatter")
 	if (hatch.isNew or mutation or BIG_RARITIES[species.rarity]) and #queue < MAX_QUEUE then
 		table.insert(queue, hatch)

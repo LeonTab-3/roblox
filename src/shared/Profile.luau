@@ -405,6 +405,97 @@ function Profile.crack(profile: Profile, petId: number, now: number): Profile
 	return with(profile, { pets = pets })
 end
 
+-- The mutation a dragon gets when it is fused, or nil when it already has the best one.
+function Profile.nextMutation(mutationId: string?): string?
+	local list = Config.Mutations -- best first
+	if not mutationId then
+		return list[#list].id
+	end
+	for index, mutation in list do
+		if mutation.id == mutationId then
+			return if index > 1 then list[index - 1].id else nil
+		end
+	end
+	return nil
+end
+
+export type Fusion = { species: string, mutation: string?, result: string, count: number }
+
+local function fusionKey(species: string, mutation: string?): string
+	return species .. "/" .. (mutation or "")
+end
+
+-- Groups of at least two equal, hatched dragons, the most valuable first.
+function Profile.fusions(profile: Profile, locked: { [number]: boolean }): { Fusion }
+	local groups: { [string]: Fusion } = {}
+	for _, pet in profile.pets do
+		local result = Profile.nextMutation(pet.mutation)
+		if pet.hatchAt or locked[pet.id] or not result then
+			continue
+		end
+		local key = fusionKey(pet.species, pet.mutation)
+		local known = groups[key]
+		groups[key] = {
+			species = pet.species,
+			mutation = pet.mutation,
+			result = result,
+			count = if known then known.count + 1 else 1,
+		}
+	end
+	local list: { Fusion } = {}
+	for _, group in groups do
+		if group.count >= 2 then
+			table.insert(list, group)
+		end
+	end
+	table.sort(list, function(a, b)
+		local valueA = Profile.sellValue({ id = 0, species = a.species, mutation = a.mutation })
+		local valueB = Profile.sellValue({ id = 0, species = b.species, mutation = b.mutation })
+		if valueA ~= valueB then
+			return valueA > valueB
+		end
+		return fusionKey(a.species, a.mutation) < fusionKey(b.species, b.mutation)
+	end)
+	return list
+end
+
+function Profile.canFuse(fusions: { Fusion }): boolean
+	for _, fusion in fusions do
+		if fusion.count >= Config.FusionCount then
+			return true
+		end
+	end
+	return false
+end
+
+-- Turns equal dragons into one with the next better mutation. `locked` ones stay as they are.
+function Profile.fuse(
+	profile: Profile,
+	species: string,
+	mutation: string?,
+	locked: { [number]: boolean }
+): (Profile, Pet?)
+	local result = Profile.nextMutation(mutation)
+	if not result then
+		return profile, nil
+	end
+	local used, rest = 0, {}
+	for _, pet in profile.pets do
+		local isEqual = pet.species == species and pet.mutation == mutation
+		if used < Config.FusionCount and isEqual and not pet.hatchAt and not locked[pet.id] then
+			used += 1
+		else
+			table.insert(rest, pet)
+		end
+	end
+	if used < Config.FusionCount then
+		return profile, nil
+	end
+	local born: Pet = { id = profile.nextPetId, species = species, mutation = result }
+	table.insert(rest, born)
+	return with(profile, { pets = rest, nextPetId = profile.nextPetId + 1 }), born
+end
+
 function Profile.setSetting(profile: Profile, key: string, enabled: boolean): Profile
 	if profile.settings[key] == nil then
 		return profile

@@ -5,14 +5,15 @@ local Icons = require(script.Parent.Icons)
 local Ui = require(script.Parent.Ui)
 local Windows = require(script.Parent.Windows)
 
-export type Row = { card: Frame, title: TextLabel, detail: TextLabel, button: Ui.Button }
+export type Row = { card: Frame, tile: Frame, title: TextLabel, detail: TextLabel, button: Ui.Button }
 
 local Rows = {}
 
 Rows.Height = 88
 Rows.Gap = 12
 
-function Rows.create(parent: Instance, order: number, icon: string, tileColor: Color3, onClick: () -> ()): Row
+-- Without an icon the tile stays empty, for a picture of your own.
+function Rows.create(parent: Instance, order: number, icon: string?, tileColor: Color3, onClick: () -> ()): Row
 	local card = Ui.frame({
 		LayoutOrder = order,
 		Size = UDim2.new(1, 0, 0, Rows.Height),
@@ -25,7 +26,9 @@ function Rows.create(parent: Instance, order: number, icon: string, tileColor: C
 		BackgroundColor3 = tileColor,
 		Parent = card,
 	}, { Ui.corner(16), Ui.outline(3), Ui.shine(0.2) })
-	Icons.add(icon, tile, { Size = UDim2.fromScale(1, 1), ZIndex = 2 })
+	if icon then
+		Icons.add(icon, tile, { Size = UDim2.fromScale(1, 1), ZIndex = 2 })
+	end
 	local title = Ui.text({
 		Position = UDim2.fromOffset(92, 10),
 		Size = UDim2.new(1, -256, 0, 28),
@@ -43,7 +46,7 @@ function Rows.create(parent: Instance, order: number, icon: string, tileColor: C
 		Size = UDim2.fromOffset(140, 60),
 		Parent = card,
 	}, Ui.Colors.Green, "", onClick)
-	return { card = card, title = title, detail = detail, button = button }
+	return { card = card, tile = tile, title = title, detail = detail, button = button }
 end
 
 function Rows.setButton(button: Ui.Button, text: string, color: Color3)
