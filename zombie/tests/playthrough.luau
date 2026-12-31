@@ -173,6 +173,19 @@ test("coins lie on the ground until picked up, then count", function()
 	equal(sent("coinGone").id, coin.id, "coin removed")
 end)
 
+test("coins come to you on their own after a moment", function()
+	local zombie = Zombies.list()[1]
+	assert(zombie, "a zombie")
+	Harness.moveTo(alice, 0, 22)
+	zombie.x, zombie.z, zombie.health = 0, -5, 1
+	advance(0.3)
+	local before = state().cash
+	send("fire", { weapon = "pistol", direction = Harness.roblox.Vector3.new(0, 0, -1), hits = { { id = zombie.id, head = false } } })
+	equal(state().cash, before, "not at once")
+	advance(1.2)
+	assert(state().cash > before, "coin never arrived")
+end)
+
 test("the server sells and applies upgrades", function()
 	send("upgrade", { weapon = "pistol", stat = "damage" })
 	equal(state().upgrades.pistol, nil, "during a wave")

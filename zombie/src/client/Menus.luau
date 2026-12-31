@@ -156,6 +156,9 @@ local function drawDaily()
 			end
 		end)
 		day_card.TextWrapped = true
+		if i == open then
+			Ui.pulse(day_card)
+		end
 	end
 end
 
@@ -272,9 +275,11 @@ function Menus.start(gui: ScreenGui, remote: RemoteEvent)
 			action:FireServer("size", size)
 		end)
 	end
-	Ui.button(hostRow, "▶  JETZT STARTEN", UDim2.new(1, -6, 0, 42), UDim2.fromOffset(3, 84), Color3.fromRGB(52, 176, 100), function()
+	local go = Ui.button(hostRow, "▶  JETZT STARTEN", UDim2.new(1, -6, 0, 42), UDim2.fromOffset(3, 84), Ui.Green, function()
 		action:FireServer("start")
-	end).TextSize = 18
+	end)
+	go.TextSize = 18
+	Ui.pulse(go)
 end
 
 return Menus

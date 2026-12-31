@@ -72,6 +72,8 @@ Config.DropSpread = { 0.7, 1.35 }
 Config.JackpotChance = 0.05
 Config.JackpotFactor = 3
 Config.CoinRange = 7
+-- A coin shows for this long where it fell, then flies to its owner by itself.
+Config.CoinDelay = 0.7
 Config.MaxCoins = 50
 Config.WeaponById = {} :: { [string]: Weapon }
 for _, w in Config.Weapons do

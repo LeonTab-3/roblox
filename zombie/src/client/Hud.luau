@@ -6,6 +6,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Layout = require(ReplicatedStorage.Shared.Layout)
+local Rig = require(ReplicatedStorage.Shared.Rig)
 local Rules = require(ReplicatedStorage.Shared.Rules)
 local Sounds = require(script.Parent.Sounds)
 local Ui = require(script.Parent.Ui)
@@ -76,14 +77,81 @@ end
 
 local STAT_TEXT: { [string]: string } = { damage = "%d Schaden", mag = "%d Schuss", reload = "%.1f s", rate = "%.1f /s" }
 
+-- A weapon seen from the side, drawn from the same parts as the one in your hands.
+-- built once per weapon: the shop redraws with every change of the money
+local gunViews: { [string]: ViewportFrame } = {}
+
+local function gunPicture(parent: Instance, id: string, size: UDim2, position: UDim2)
+	local kept = gunViews[id]
+	if kept then
+		kept.Parent = parent
+		return
+	end
+	local view = Instance.new("ViewportFrame")
+	view.Size, view.Position = size, position
+	view.BackgroundTransparency = 1
+	view.Ambient, view.LightColor = Color3.fromRGB(190, 190, 205), Color3.new(1, 1, 1)
+	view.LightDirection = Vector3.new(-1, -1, -0.4)
+	view.Parent = parent
+	local model, parts = Rig.gun(id)
+	local low: number = 100
+	local high: number = -100
+	for _, entry in parts do
+		if entry.arm then
+			entry.part:Destroy()
+			continue
+		end
+		entry.part.CFrame = entry.offset
+		local z = (entry.offset.Position :: Vector3).Z
+		local half = (entry.part.Size :: Vector3).Z / 2
+		low = math.min(low, z - half)
+		high = math.max(high, z + half)
+	end
+	model.Parent = view
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = 24
+	local middle = Vector3.new(0, -0.1, (low + high) / 2)
+	camera.CFrame = CFrame.lookAt(middle + Vector3.new(1, 0.18, -0.12).Unit * math.max(4.5, (high - low) * 1.45), middle)
+	camera.Parent = view
+	view.CurrentCamera = camera
+	gunViews[id] = view
+end
+
+local function tile(n: number, height: number, accent: Color3): Frame
+	local column, row = n % 2, n // 2
+	local box = Ui.frame(shopBody, UDim2.new(0.5, -10, 0, height), UDim2.new(column * 0.5, 4, 0, row * (height + 10) + 4), accent, 0)
+	local shade = Instance.new("UIGradient")
+	shade.Rotation = 90
+	shade.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(120, 120, 145))
+	shade.Parent = box
+	local rim = Instance.new("UIStroke")
+	rim.Color, rim.Thickness = Ui.Ink, 3
+	rim.Parent = box
+	return box
+end
+
 local function weaponPage()
 	local n = 0
 	for _, w in Config.Weapons do
 		if w.price > 0 then
-			n += 1
 			local has = state.weapons[w.id] ~= nil
-			local text = string.format("Schaden %d%s · %d Schuss · %.1f/s", w.damage, if w.pellets > 1 then "x" .. w.pellets else "", w.mag, w.rate)
-			Ui.row(shopBody, n, w.name, text, if has then "GEKAUFT" else "$" .. w.price, if has then Ui.Card elseif state.cash >= w.price then Ui.Green else Ui.Red, function()
+			local box = tile(n, 190, if has then Color3.fromRGB(40, 120, 80) else Color3.fromRGB(70, 92, 170))
+			n += 1
+			Ui.label(box, w.name, UDim2.new(1, -8, 0, 22), UDim2.fromOffset(4, 4), 16)
+			gunPicture(box, w.id, UDim2.new(1, -12, 0, 70), UDim2.fromOffset(6, 26))
+			local stats = {
+				{ "SCHADEN", w.damage * w.pellets / 200, Ui.Red },
+				{ "TEMPO", w.rate / 14, Ui.Gold },
+				{ "MAGAZIN", w.mag / 100, Ui.Blue },
+			}
+			for i, stat in stats do
+				local y = 98 + (i - 1) * 16
+				local name = Ui.label(box, stat[1] :: string, UDim2.new(0.36, 0, 0, 14), UDim2.new(0, 8, 0, y), 11, Ui.Muted)
+				name.TextXAlignment = Enum.TextXAlignment.Left
+				local fill = Ui.bar(box, UDim2.new(0.6, -12, 0, 9), UDim2.new(0.4, 0, 0, y + 3), stat[3] :: Color3)
+				fill.Size = UDim2.fromScale(math.clamp(stat[2] :: number, 0.06, 1), 1)
+			end
+			Ui.button(box, if has then "✓ GEKAUFT" else "$" .. w.price, UDim2.new(1, -16, 0, 34), UDim2.new(0, 8, 1, -41), if has then Ui.Card elseif state.cash >= w.price then Ui.Green else Ui.Red, function()
 				if not has then
 					action:FireServer("buy", w.id)
 				end
@@ -92,9 +160,14 @@ local function weaponPage()
 	end
 end
 
+local SUPPLY_ICONS: { [string]: string } = { ammo = "fire", medkit = "heal", armor = "tag", turret = "aim", mine = "strike" }
+
 local function supplyPage()
 	for n, supply in Config.Supplies do
-		Ui.row(shopBody, n, supply.name, "Verbrauch", "$" .. supply.price, if state.cash >= supply.price then Ui.Green else Ui.Red, function()
+		local box = tile(n - 1, 140, Color3.fromRGB(70, 92, 170))
+		Ui.icon(box, SUPPLY_ICONS[supply.id] or "shop", UDim2.fromOffset(48, 48), UDim2.new(0.5, 0, 0, 34))
+		Ui.label(box, supply.name, UDim2.new(1, -8, 0, 36), UDim2.fromOffset(4, 60), 14)
+		Ui.button(box, "$" .. supply.price, UDim2.new(1, -16, 0, 34), UDim2.new(0, 8, 1, -41), if state.cash >= supply.price then Ui.Green else Ui.Red, function()
 			action:FireServer("buy", supply.id)
 		end)
 	end
@@ -157,6 +230,9 @@ function drawShop()
 		return
 	end
 	drawnShop = key
+	for _, view in gunViews do
+		view.Parent = nil
+	end
 	Ui.clear(shopBody)
 	if tab == "weapons" then
 		weaponPage()

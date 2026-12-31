@@ -211,6 +211,14 @@ function Ui.control(parent: Instance, icon: string, caption: string, accent: Col
 	end
 end
 
+-- A slow breathing, to draw the eye to the one thing worth pressing.
+function Ui.pulse(of: GuiObject)
+	local scale = of:FindFirstChildOfClass("UIScale")
+	if scale then
+		TweenService:Create(scale, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Scale = 1.05 }):Play()
+	end
+end
+
 -- A dark pill with an icon on the left, a rim in its accent colour and a centred caption.
 function Ui.pill(parent: Instance, icon: string, text: string, size: UDim2, position: UDim2, accent: Color3, run: () -> ()): (TextButton, TextLabel)
 	local b = Ui.button(parent, "", size, position, accent, run)

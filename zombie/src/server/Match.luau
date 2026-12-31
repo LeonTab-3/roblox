@@ -45,7 +45,7 @@ local queue: { string } = {}
 local turrets: { { x: number, z: number, owner: Player, untilTime: number, next: number } } = {}
 local mines: { { x: number, z: number, owner: Player, id: number } } = {}
 local mineId = 0
-local coins: { { id: number, x: number, z: number, value: number, owner: Player } } = {}
+local coins: { { id: number, x: number, z: number, value: number, owner: Player, born: number } } = {}
 local coinId = 0
 local drops: { { id: number, x: number, z: number, kind: string, untilTime: number } } = {}
 local dropId = 0
@@ -250,7 +250,7 @@ local function dropCoin(zombie: Zombies.Zombie, owner: Player, head: boolean)
 		bonus *= 2
 	end
 	coinId += 1
-	local coin = { id = coinId, x = zombie.x, z = zombie.z, value = math.round(value * bonus), owner = owner }
+	local coin = { id = coinId, x = zombie.x, z = zombie.z, value = math.round(value * bonus), owner = owner, born = now }
 	table.insert(coins, coin)
 	Net.all("coin", { id = coin.id, x = coin.x, z = coin.z, value = coin.value, jackpot = jackpot })
 	if #coins > Config.MaxCoins then
@@ -261,12 +261,30 @@ end
 local function coinCheck()
 	for index = #coins, 1, -1 do
 		local coin = coins[index]
+		local collector: Survivor? = nil
 		for player, s in survivors do
 			local at = standing(s) and position(player)
 			if at and (at.X - coin.x) ^ 2 + (at.Z - coin.z) ^ 2 < Config.CoinRange ^ 2 then
-				takeCoin(index, s)
+				collector = s
 				break
 			end
+		end
+		if not collector and now - coin.born >= Config.CoinDelay then
+			-- to whoever shot it; if they are gone or down, to anyone still standing
+			local own = survivors[coin.owner]
+			if own and standing(own) then
+				collector = own
+			else
+				for _, s in survivors do
+					if standing(s) then
+						collector = s
+						break
+					end
+				end
+			end
+		end
+		if collector then
+			takeCoin(index, collector)
 		end
 	end
 end
