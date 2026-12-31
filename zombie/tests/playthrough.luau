@@ -203,6 +203,22 @@ test("the server sells and applies upgrades", function()
 	equal(state().cash, cash - price, "unknown stat costs nothing")
 end)
 
+test("skip calls the next wave at once, even on top of a running one", function()
+	if sent("wave").phase == "intermission" then
+		send("ready")
+		equal(sent("wave").phase, "wave", "a break ends at once")
+	end
+	advance(3)
+	local before = sent("wave")
+	equal(before.phase, "wave", "a wave is running")
+	send("ready")
+	local after = sent("wave")
+	equal(after.wave, before.wave + 1, "next wave")
+	assert(after.left > before.left, "its zombies are added")
+	send("ready")
+	equal(sent("wave").wave, after.wave, "not twice in a row")
+end)
+
 test("abilities cost money, cool down and freeze", function()
 	send("ready")
 	advance(8)

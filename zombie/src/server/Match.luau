@@ -42,6 +42,7 @@ local wave = 0
 local phase = "waiting"
 local clock = 0
 local queue: { string } = {}
+local waveStart = 0
 local turrets: { { x: number, z: number, owner: Player, untilTime: number, next: number } } = {}
 local mines: { { x: number, z: number, owner: Player, id: number } } = {}
 local mineId = 0
@@ -109,6 +110,10 @@ end
 local function votes(): (number, number)
 	local yes, all = 0, 0
 	for _, s in survivors do
+		-- while zombies are loose, only those on their feet have a say
+		if phase == "wave" and not standing(s) then
+			continue
+		end
 		all += 1
 		if s.voted then
 			yes += 1
@@ -374,12 +379,54 @@ local hooks: Zombies.Hooks = {
 	end,
 }
 
+local function offerPerks(s: Survivor)
+	local offer = Rules.perkChoices(s.perks, roll)
+	if #offer > 0 then
+		s.offer = offer
+		Net.send(s.player, "perks", offer)
+	end
+end
+
 local function startWave()
+	waveStart = now
 	wave += 1
 	phase = "wave"
 	queue = Rules.composition(wave, math.max(1, #Players:GetPlayers()), roll)
 	spawnTimer = 1.5
 	Net.all("shop", false)
+	announce()
+end
+
+-- Whether SKIP may call the next wave right now.
+local function canSkip(): boolean
+	if phase == "intermission" then
+		return true
+	end
+	return phase == "wave" and wave ~= Config.Goal and now - waveStart >= Config.SkipCooldown and #queue + Zombies.count() < Config.SkipBacklog
+end
+
+-- Everyone wants more: the next wave starts at once, during a break or on top of the last.
+local function skip()
+	if phase == "intermission" then
+		startWave()
+		return
+	end
+	-- the break that would have come is skipped, its bonus is not
+	if wave % Config.PerkEvery == 0 then
+		for _, s in survivors do
+			if not s.offer then
+				offerPerks(s)
+			end
+		end
+	end
+	wave += 1
+	waveStart = now
+	for _, kind in Rules.composition(wave, math.max(1, #Players:GetPlayers()), roll) do
+		table.insert(queue, kind)
+	end
+	for _, s in survivors do
+		s.voted = false
+	end
 	announce()
 end
 
@@ -392,11 +439,7 @@ local function startIntermission(seconds: number)
 			revive(s, 0.6)
 		end
 		if wave > 0 and wave % Config.PerkEvery == 0 then
-			local offer = Rules.perkChoices(s.perks, roll)
-			if #offer > 0 then
-				s.offer = offer
-				Net.send(s.player, "perks", offer)
-			end
+			offerPerks(s)
 		end
 		if wave > 0 then
 			s.cash += 60 + wave * 6
@@ -669,13 +712,14 @@ function Match.action(player: Player, name: string, data: any)
 		end
 		movement(s)
 		push(s)
-	elseif name == "ready" and phase == "intermission" then
+	elseif name == "ready" and canSkip() and (phase == "intermission" or standing(s)) then
 		s.voted = true
 		local yes, all = votes()
 		if yes >= all then
-			clock = math.min(clock, 1)
+			skip()
+		else
+			announce()
 		end
-		announce()
 	elseif name == "gear" then
 		useGear(s, data)
 	elseif name == "giveup" and not s.dead and s.downed > 0 then

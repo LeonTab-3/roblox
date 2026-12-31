@@ -302,7 +302,7 @@ function Hud.wave(info: any)
 		waveText.Text = "WELLE " .. info.wave .. " / " .. Config.Goal
 		subText.Text = info.left .. " Zombies" .. (if event then "  ·  " .. event else "")
 	end
-	readyButton.Visible = info.phase == "intermission"
+	readyButton.Visible = info.phase == "intermission" or info.phase == "wave"
 	skipLabel.Text = string.format("SKIP  %d/%d", info.votes or 0, info.voters or 1)
 	track(info.wave)
 	if info.phase == "intermission" and lastPhase ~= "intermission" and autoSkip then

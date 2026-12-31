@@ -6,6 +6,10 @@ Config.Goal = 100 -- surviving this wave is a victory; the run can continue endl
 Config.MaxAlive = 45
 Config.SnapshotSeconds = 0.1
 Config.Intermission = 18
+-- SKIP during a running wave calls the next one on top of it: not twice within this many
+-- seconds, and not while this many zombies are still to beat.
+Config.SkipCooldown = 2
+Config.SkipBacklog = 90
 Config.FirstIntermission = 12
 Config.StartCash = 250
 Config.StartWeapon = "pistol"
