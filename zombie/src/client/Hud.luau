@@ -20,7 +20,7 @@ local bossBar: Frame, bossFill: Frame
 local hitMark: TextLabel
 local vignette: Frame
 local shopWindow: Frame, shopBody: ScrollingFrame
-local shopButton: TextButton, readyButton: TextButton
+local shopButton: TextButton, readyButton: TextButton, reviveButton: TextButton
 local perkPanel: Frame
 local overPanel: Frame
 local overText: TextLabel
@@ -75,6 +75,7 @@ function Hud.state(new: any)
 	ammoText.Text = string.format("%s\n%d / %s", w.name, ammo.mag, if ammo.reserve < 0 then "∞" else tostring(ammo.reserve))
 	cashText.Text = string.format("$%d\n%d Kills", new.cash, new.kills)
 	downText.Text = if new.dead then "DU BIST TOT\nNächste Pause bist du wieder dabei" elseif new.downed > 0 then "AM BODEN  " .. new.downed .. "s\nWarte auf Hilfe" else ""
+	reviveButton.Visible = new.dead or new.downed > 0
 	drawShop()
 end
 
@@ -214,6 +215,11 @@ function Hud.start(gui: ScreenGui, remote: RemoteEvent)
 		action:FireServer("ready")
 	end)
 	shopButton.Visible, readyButton.Visible = false, false
+	reviveButton = Ui.button(root, "SOFORT AUFSTEHEN", UDim2.fromOffset(220, 40), UDim2.new(0.5, -110, 0.62, 88), Ui.Gold, function()
+		action:FireServer("robux", "revive")
+	end)
+	reviveButton.Modal = true
+	reviveButton.Visible = false
 
 	perkPanel = Ui.frame(root, UDim2.fromOffset(480, 190), UDim2.new(0.5, -240, 0.5, -95))
 	perkPanel.Visible, perkPanel.ZIndex = false, 6

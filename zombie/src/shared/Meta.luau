@@ -44,13 +44,13 @@ Meta.Upgrades = {
 	{ id = "smg", name = "Start mit Vektor MP", text = "Jede Runde mit MP beginnen", max = 1, price = 900 },
 }
 
--- Robux items. The ids are filled in once the experience exists (0 = not on sale yet).
-Meta.PremiumPass = 0
+-- Robux items (0 would mean not on sale).
+Meta.PremiumPass = 2136050794
 Meta.Products = {
-	{ key = "tags500", id = 0, name = "500 Hundemarken", price = 49, tags = 500 },
-	{ key = "tags1500", id = 0, name = "1.500 Hundemarken", price = 129, tags = 1500 },
-	{ key = "tags5000", id = 0, name = "5.000 Hundemarken", price = 379, tags = 5000 },
-	{ key = "revive", id = 0, name = "Sofort wiederbeleben", price = 25, tags = 0 },
+	{ key = "tags500", id = 3757250533, name = "500 Hundemarken", price = 49, tags = 500 },
+	{ key = "tags1500", id = 3757250549, name = "1.500 Hundemarken", price = 129, tags = 1500 },
+	{ key = "tags5000", id = 3757250570, name = "5.000 Hundemarken", price = 379, tags = 5000 },
+	{ key = "revive", id = 3757250589, name = "Sofort wiederbeleben", price = 25, tags = 0 },
 }
 
 function Meta.fresh(): Record
