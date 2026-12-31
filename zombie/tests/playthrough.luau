@@ -1,0 +1,180 @@
+-- Runs the real server and client scripts with a fake player: lobby, squad, waves, death.
+local Harness = require("./harness")
+local process = require("@lune/process")
+
+local test, equal, advance = Harness.test, Harness.equal, Harness.advance
+Harness.isStudio = true -- the squad then plays on this server instead of teleporting
+local game = Harness.open(process.args[1])
+local shared = game.ReplicatedStorage.Shared
+local serverScript = game.ServerScriptService.Server
+local server, client = Harness.newContext(), Harness.newContext()
+local Config = server.require(shared.Config)
+local Rules = server.require(shared.Rules)
+
+local alice = Harness.newPlayer(1, "Alice")
+Harness.localPlayer = alice
+game:GetService("Players").LocalPlayer = alice
+
+local function sent(name)
+	for i = #Harness.remoteLog, 1, -1 do
+		local entry = Harness.remoteLog[i]
+		if entry.remote == "Event" and entry.args[1] == name then
+			return entry.args[2]
+		end
+	end
+	return nil
+end
+
+local function send(name, data)
+	Harness.signal(game.ReplicatedStorage.Remotes.Action, "OnServerEvent"):Fire(alice, name, data)
+end
+
+local Zombies
+
+test("server and client start in the lobby", function()
+	server.start(serverScript)
+	Harness.join(alice)
+	client.start(game.StarterPlayer.StarterPlayerScripts.Client)
+	advance(1)
+	equal(game.Workspace:GetAttribute("Mode"), "lobby", "mode")
+	assert(alice.Character, "no character")
+	assert(sent("meta"), "no progress sent")
+	Zombies = server.require(serverScript.Zombies)
+end)
+
+test("standing on a pad makes a squad that can start", function()
+	Harness.moveTo(alice, -36, -30)
+	advance(1)
+	local squad = sent("squad")
+	equal(squad.host, true, "host")
+	send("difficulty", 2)
+	send("size", 1)
+	advance(1)
+	equal(sent("squad").difficulty, 2, "difficulty")
+	send("start")
+	advance(1)
+	equal(game.Workspace:GetAttribute("Mode"), "match", "mode")
+	equal(sent("match").difficulty, 2, "difficulty in the match")
+	equal(sent("state").current, "pistol", "start weapon")
+end)
+
+test("waves start and zombies arrive", function()
+	send("ready")
+	advance(5)
+	equal(sent("wave").phase, "wave", "phase")
+	assert(Zombies.count() > 0, "no zombies")
+end)
+
+local function shootEverything()
+	local root = alice.Character.HumanoidRootPart
+	local zombie = Zombies.list()[1]
+	if not zombie then
+		advance(0.5)
+		return
+	end
+	-- stand next to it, clear of cover, and aim at it
+	Harness.moveTo(alice, zombie.x, zombie.z + 6)
+	send("fire", { weapon = sent("state").current, direction = Harness.roblox.Vector3.new(0, 0, -1), hits = { { id = zombie.id, head = true } } })
+	if sent("state").weapons[sent("state").current].mag == 0 then
+		send("reload")
+		advance(2)
+	end
+	advance(0.25)
+	return root
+end
+
+test("shooting kills, pays and finishes a wave", function()
+	local before = sent("state").cash
+	local cleared = false
+	for _ = 1, 600 do
+		shootEverything()
+		if sent("wave").phase == "intermission" then
+			cleared = true
+			break
+		end
+	end
+	if not cleared then
+		local s, w = sent("state"), sent("wave")
+		print("debug", w.phase, w.wave, w.left, s.health, s.downed, s.dead, s.weapons.pistol.mag, Zombies.count(), Zombies.list()[1] and Zombies.list()[1].health)
+	end
+	equal(cleared, true, "wave cleared")
+	assert(sent("state").cash > before, "no money")
+	assert(sent("state").kills > 0, "no kills")
+end)
+
+test("the server ignores cheating shots", function()
+	send("ready")
+	advance(5)
+	local zombie = Zombies.list()[1]
+	Harness.moveTo(alice, 0, 22)
+	zombie.x, zombie.z, zombie.health = 0, -90, 1e6
+	advance(1)
+	local health = zombie.health
+	send("fire", { weapon = "rifle", direction = Harness.roblox.Vector3.new(0, 0, -1), hits = { { id = zombie.id, head = true } } })
+	equal(zombie.health, health, "a gun that was never bought")
+	send("fire", { weapon = "pistol", direction = Harness.roblox.Vector3.new(0, 0, 1), hits = { { id = zombie.id, head = true } } })
+	equal(zombie.health, health, "shooting backwards")
+	send("buy", "sniper")
+	equal(sent("state").weapons.sniper, nil, "buying during a wave")
+end)
+
+test("going down alone ends the run and records it", function()
+	local hurt = false
+	for _ = 1, 400 do
+		local zombie = Zombies.list()[1]
+		if zombie then
+			Harness.moveTo(alice, zombie.x, zombie.z + 2)
+		end
+		advance(0.5)
+		if sent("over") then
+			hurt = true
+			break
+		end
+	end
+	equal(hurt, true, "game over")
+	assert(sent("over").waves >= 1, "waves")
+	assert(sent("meta").xp > 0, "battle pass XP")
+	assert(sent("meta").tags > 0, "dog tags")
+	advance(25)
+	equal(sent("wave").wave, 0, "a new run")
+	equal(sent("state").dead, false, "alive again")
+end)
+
+test("a long run holds up: perks, bosses, mutations, power-ups", function()
+	for _, difficulty in Config.Difficulties do
+		difficulty.damage = 0
+	end
+	local seenBoss, seenPerks = false, false
+	for _ = 1, 30000 do
+		if sent("wave").phase == "intermission" then
+			if sent("perks") then
+				seenPerks = true
+				send("perk", sent("perks")[1])
+			end
+			send("ready")
+			advance(1.2)
+			continue
+		end
+		local zombie = Zombies.list()[1]
+		if zombie then
+			seenBoss = seenBoss or zombie.kind == "boss"
+			zombie.health = 1 -- this test is about the flow, not about aim
+			shootEverything()
+		else
+			advance(0.5)
+		end
+		if sent("wave").wave >= 16 then
+			break
+		end
+	end
+	assert(sent("wave").wave >= 16, "only reached wave " .. sent("wave").wave .. " " .. sent("wave").phase .. " left " .. sent("wave").left .. " alive " .. Zombies.count() .. " hp " .. sent("state").health .. " ammo " .. sent("state").weapons.pistol.mag)
+	equal(seenBoss, true, "a boss appeared")
+	equal(seenPerks, true, "perks offered")
+end)
+
+test("no script errors anywhere", function()
+	equal(Harness.errors[1], nil, "first error")
+	equal(Harness.warnings[1], nil, "first warning")
+end)
+
+process.exit(if Harness.finish() then 0 else 1)

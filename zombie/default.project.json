@@ -1,0 +1,38 @@
+{
+  "name": "DeadRain",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": { "$className": "ReplicatedStorage", "Shared": { "$path": "src/shared" } },
+    "ServerScriptService": { "$className": "ServerScriptService", "Server": { "$path": "src/server" } },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "StarterPlayerScripts": { "$className": "StarterPlayerScripts", "Client": { "$path": "src/client" } }
+    },
+    "Players": { "$className": "Players", "$properties": { "CharacterAutoLoads": false } },
+    "Workspace": { "$className": "Workspace", "$properties": { "StreamingEnabled": false } },
+    "Lighting": {
+      "$className": "Lighting",
+      "$properties": {
+        "Technology": "Future",
+        "ClockTime": 0.3,
+        "Brightness": 1.2,
+        "Ambient": [0.16, 0.18, 0.24],
+        "OutdoorAmbient": [0.22, 0.25, 0.33],
+        "EnvironmentDiffuseScale": 1,
+        "EnvironmentSpecularScale": 1,
+        "GlobalShadows": true,
+        "ExposureCompensation": 0.25
+      },
+      "Atmosphere": {
+        "$className": "Atmosphere",
+        "$properties": { "Density": 0.34, "Color": [0.3, 0.34, 0.42], "Decay": [0.12, 0.14, 0.2], "Haze": 2, "Glare": 0 }
+      },
+      "Bloom": { "$className": "BloomEffect", "$properties": { "Intensity": 0.8, "Size": 28, "Threshold": 1.1 } },
+      "Mood": {
+        "$className": "ColorCorrectionEffect",
+        "$properties": { "Saturation": -0.18, "Contrast": 0.14, "TintColor": [0.9, 0.95, 1] }
+      }
+    },
+    "SoundService": { "$className": "SoundService" }
+  }
+}
