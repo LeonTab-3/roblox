@@ -36,6 +36,19 @@
         "$properties": { "Saturation": 0.08, "Contrast": 0.1, "Brightness": 0, "TintColor": [0.93, 0.96, 1] }
       }
     },
-    "SoundService": { "$className": "SoundService" }
+    "SoundService": { "$className": "SoundService" },
+    "MaterialService": {
+      "$className": "MaterialService",
+      "WetAsphalt": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Asphalt",
+          "ColorMap": "rbxassetid://102073789473930",
+          "NormalMap": "rbxassetid://84557767187300",
+          "RoughnessMap": "rbxassetid://130791757569164",
+          "StudsPerTile": 40
+        }
+      }
+    }
   }
 }

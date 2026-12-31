@@ -3,6 +3,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 
+local Props = require(script.Parent.Props)
+
 local Map = {}
 
 local ASPHALT = Color3.fromRGB(44, 48, 60)
@@ -79,18 +81,20 @@ local WARM = Color3.fromRGB(255, 190, 110)
 -- A street lantern: footed post, arm, caged bulb, a cone of light in the rain and moths around it.
 local function lamp(x: number, z: number, color: Color3, shadows: boolean?)
 	local iron = Color3.fromRGB(30, 32, 38)
-	mirrored(Vector3.new(2.4, 1, 2.4), CFrame.new(x, 0.5, z), iron, Enum.Material.Metal)
-	mirrored(Vector3.new(1.4, 2.4, 1.4), CFrame.new(x, 2, z), iron, Enum.Material.Metal)
-	mirrored(Vector3.new(0.7, 16, 0.7), CFrame.new(x, 10, z), iron, Enum.Material.Metal)
-	part(Vector3.new(3.4, 0.5, 3.4), CFrame.new(x, 20.4, z), iron, Enum.Material.Metal)
-	part(Vector3.new(1.6, 0.6, 1.6), CFrame.new(x, 20.9, z), iron, Enum.Material.Metal)
-	part(Vector3.new(2.6, 0.3, 2.6), CFrame.new(x, 17.8, z), iron, Enum.Material.Metal)
-	for _, dx in { -1.15, 1.15 } do
-		for _, dz in { -1.15, 1.15 } do
-			part(Vector3.new(0.18, 2.4, 0.18), CFrame.new(x + dx, 19, z + dz), iron, Enum.Material.Metal)
-		end
-	end
-	local bulb = mirrored(Vector3.new(1.7, 2, 1.7), CFrame.new(x, 19, z), color, Enum.Material.Neon)
+	local parent = folder
+	-- an unseen heart for the light; the lantern around it is a mesh
+	local bulb = part(Vector3.new(1, 1, 1), CFrame.new(x, 17.8, z), color, Enum.Material.Neon)
+	bulb.Transparency = 1
+	bulb.CanCollide, bulb.CanQuery = false, false
+	local pole = part(Vector3.new(1.2, 16, 1.2), CFrame.new(x, 8, z), iron, Enum.Material.Metal)
+	pole.Transparency = 1
+	Props.place("lantern", CFrame.new(x, 0, z), {
+		iron = { color = Color3.fromRGB(48, 52, 64), material = Enum.Material.Metal },
+		glass = { color = color, material = Enum.Material.Neon },
+	}, parent, true, function()
+		pole.Transparency = 0
+		bulb.Transparency = 0
+	end)
 	local glow = Instance.new("PointLight")
 	glow.Color, glow.Range, glow.Brightness = color, 60, 4.5
 	glow.Shadows = shadows == true
@@ -102,7 +106,14 @@ end
 
 -- A barrel fire with flames, sparks and smoke.
 local function fireBarrel(at: Vector3)
-	local barrel = mirrored(Vector3.new(3, 4, 3), CFrame.new(at.X, 2, at.Z), RUST, Enum.Material.CorrodedMetal)
+	local barrel = part(Vector3.new(2.6, 3.4, 2.6), CFrame.new(at.X, 1.9, at.Z), RUST, Enum.Material.CorrodedMetal)
+	barrel.Transparency = 1
+	Props.place("barrel", CFrame.new(at.X, 0, at.Z), {
+		body = { color = Color3.fromRGB(128, 66, 42), material = Enum.Material.CorrodedMetal },
+		rings = { color = Color3.fromRGB(70, 70, 76), material = Enum.Material.Metal },
+	}, folder, true, function()
+		barrel.Transparency = 0
+	end)
 	local fire = Instance.new("Fire")
 	fire.Size, fire.Heat = 6, 10
 	fire.Parent = barrel
@@ -167,8 +178,10 @@ end
 local function ground(half: number)
 	local floor = part(Vector3.new(half * 2, 1, half * 2), CFrame.new(0, -0.5, 0), ASPHALT, Enum.Material.SmoothPlastic)
 	floor.Name = "Floor"
-	floor.Transparency = 0.28
-	floor.Reflectance = 0.12
+	floor.Material, floor.MaterialVariant = Enum.Material.Asphalt, "WetAsphalt"
+	floor.Color = Color3.fromRGB(200, 208, 230)
+	floor.Transparency = 0.22
+	floor.Reflectance = 0.08
 	part(Vector3.new(half * 2 + 60, 1, half * 2 + 60), CFrame.new(0, -45, 0), Color3.fromRGB(6, 7, 10), Enum.Material.SmoothPlastic).CanCollide = false
 end
 
@@ -203,6 +216,14 @@ local function spawnPoint(x: number, z: number)
 	s.CanCollide = false
 	s.Duration = 0
 	s.Parent = folder
+end
+
+local function deadTree(x: number, z: number, yaw: number, scale: number)
+	Props.place("deadtree", CFrame.new(x, 0, z) * CFrame.Angles(0, math.rad(yaw), 0), { wood = { color = Color3.fromRGB(74, 58, 46), material = Enum.Material.Wood } }, folder, scale > 0, nil)
+end
+
+local function stone(kind: string, x: number, z: number, yaw: number)
+	Props.place(kind, CFrame.new(x, 0, z) * CFrame.Angles(0, math.rad(yaw), 0), { stone = { color = Color3.fromRGB(108, 112, 124), material = Enum.Material.Slate } }, folder, false, nil)
 end
 
 function Map.arena()
@@ -251,6 +272,9 @@ function Map.arena()
 	for _, at in { Vector3.new(-24, 0, -54), Vector3.new(60, 0, 20), Vector3.new(-66, 0, -66), Vector3.new(30, 0, 74) } do
 		fireBarrel(at)
 	end
+	for i, at in { { -half + 6, -40 }, { half - 6, 36 }, { -40, half - 6 }, { 44, -half + 6 } } do
+		deadTree(at[1], at[2], i * 83, 0)
+	end
 	for _, x in { -55, 55 } do
 		for _, z in { -55, 55 } do
 			mist(x, z, 60, 60)
@@ -293,15 +317,15 @@ local function wreck(x: number, z: number, yaw: number, paint: Color3)
 	local function piece(size: Vector3, offset: CFrame, color: Color3, material: Enum.Material)
 		mirrored(size, at * offset, color, material)
 	end
-	piece(Vector3.new(7, 2, 14), CFrame.new(0, 2.2, 0), paint, Enum.Material.CorrodedMetal)
-	piece(Vector3.new(6.4, 2, 6.5), CFrame.new(0, 4.2, 1), paint, Enum.Material.CorrodedMetal)
-	piece(Vector3.new(6.6, 1.4, 5.6), CFrame.new(0, 4.3, 1), Color3.fromRGB(24, 34, 44), Enum.Material.Glass)
-	for _, dx in { -3.6, 3.6 } do
-		for _, dz in { -4.6, 4.6 } do
-			local wheel = part(Vector3.new(1, 3, 3), at * CFrame.new(dx, 1.5, dz), Color3.fromRGB(16, 16, 18), Enum.Material.SmoothPlastic)
-			wheel.Shape = Enum.PartType.Cylinder
-		end
-	end
+	local collider = part(Vector3.new(7, 4, 14.5), at * CFrame.new(0, 2.5, 0), paint, Enum.Material.CorrodedMetal)
+	collider.Transparency = 1
+	Props.place("car", at, {
+		body = { color = paint, material = Enum.Material.CorrodedMetal },
+		dark = { color = Color3.fromRGB(28, 36, 48), material = Enum.Material.Glass },
+		rubber = { color = Color3.fromRGB(16, 16, 18), material = Enum.Material.SmoothPlastic },
+	}, folder, true, function()
+		collider.Transparency = 0
+	end)
 	for _, dx in { -2.4, 2.4 } do
 		piece(Vector3.new(1.2, 0.7, 0.2), CFrame.new(dx, 2.5, -7.05), Color3.fromRGB(255, 232, 170), Enum.Material.Neon)
 		piece(Vector3.new(1.2, 0.5, 0.2), CFrame.new(dx, 2.5, 7.05), Color3.fromRGB(255, 50, 40), Enum.Material.Neon)
@@ -310,12 +334,11 @@ end
 
 local function sandbags(x: number, z: number, yaw: number)
 	local at = CFrame.new(x, 0, z) * CFrame.Angles(0, math.rad(yaw), 0)
-	for row = 0, 2 do
-		for i = -2, 1 do
-			local bag = part(Vector3.new(3, 1.1, 1.8), at * CFrame.new(i * 3 + 1.5 + (row % 2) * 1.2, 0.55 + row * 1.05, 0), Color3.fromRGB(126, 108, 76), Enum.Material.Fabric)
-			bag.Shape = Enum.PartType.Block
-		end
-	end
+	local collider = part(Vector3.new(12, 3, 2), at * CFrame.new(0, 1.5, 0), Color3.fromRGB(126, 108, 76), Enum.Material.Fabric)
+	collider.Transparency = 1
+	Props.place("sandbags", at, { cloth = { color = Color3.fromRGB(132, 112, 78), material = Enum.Material.Fabric } }, folder, false, function()
+		collider.Transparency = 0
+	end)
 end
 
 local function tent(x: number, z: number, yaw: number)
@@ -410,6 +433,15 @@ function Map.lobby(): ({ TextLabel }, TextLabel)
 	sandbags(52, -36, 90)
 	tent(-28, 24, 30)
 	tent(28, 40, -40)
+	for i, at in { { -76, -30 }, { 78, -44 }, { -74, 38 }, { 76, 26 }, { -40, 76 }, { 34, 78 }, { -30, -76 }, { 46, -74 }, { -58, 56 }, { 58, -2 } } do
+		deadTree(at[1], at[2], i * 67, 1)
+	end
+	for i, at in { { -70, -56 }, { 72, 58 }, { -72, 8 }, { 68, -14 }, { 6, 74 }, { -12, -74 }, { -46, 56 }, { 56, 14 } } do
+		stone("rock", at[1], at[2], i * 49)
+	end
+	for i = 0, 11 do
+		stone("grave", -34 + (i % 6) * 6.5 + (i % 3), 70 + (i // 6) * 7, 180 + (i % 5) * 4 - 8)
+	end
 	tower(-52, -52)
 	tower(52, -52)
 	for _, at in { { -30, -20 }, { 30, -20 }, { -30, 34 }, { 30, 34 } } do
