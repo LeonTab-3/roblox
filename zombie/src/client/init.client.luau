@@ -12,6 +12,7 @@ local Menus = require(script.Menus)
 local Sounds = require(script.Sounds)
 local Weapons = require(script.Weapons)
 local Weather = require(script.Weather)
+local Scenery = require(script.Scenery)
 local ZombieView = require(script.ZombieView)
 
 local player = Players.LocalPlayer
@@ -45,6 +46,7 @@ Menus.start(gui, action)
 Weapons.start(action)
 ZombieView.start(weak)
 Weather.start(weak)
+Scenery.start(weak)
 Coins.start()
 
 -- Nobody jumps: no key, no gamepad button, no touch button.

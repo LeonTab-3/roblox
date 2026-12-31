@@ -5,8 +5,8 @@ local Config = require(ReplicatedStorage.Shared.Config)
 
 local Map = {}
 
-local ASPHALT = Color3.fromRGB(128, 132, 142)
-local CONCRETE = Color3.fromRGB(150, 150, 156)
+local ASPHALT = Color3.fromRGB(44, 48, 60)
+local CONCRETE = Color3.fromRGB(104, 108, 118)
 local RUST = Color3.fromRGB(104, 58, 40)
 local CONTAINERS = { Color3.fromRGB(46, 84, 104), Color3.fromRGB(112, 46, 40), Color3.fromRGB(62, 86, 62), Color3.fromRGB(122, 94, 40) }
 
@@ -42,10 +42,105 @@ local function light(on: BasePart, color: Color3, range: number, brightness: num
 	l.Parent = on
 end
 
-local function lamp(x: number, z: number, color: Color3)
-	mirrored(Vector3.new(0.8, 18, 0.8), CFrame.new(x, 9, z), Color3.fromRGB(40, 42, 46), Enum.Material.Metal)
-	local head = mirrored(Vector3.new(3, 0.8, 3), CFrame.new(x, 18.4, z), color, Enum.Material.Neon)
-	light(head, color, 60, 2.4)
+local function beam(from: BasePart, to: Vector3, color: Color3, top: number, bottom: number)
+	local a, b = Instance.new("Attachment"), Instance.new("Attachment")
+	a.Parent, b.Parent = from, from
+	a.Position, b.Position = Vector3.zero, from.CFrame:PointToObjectSpace(to)
+	local cone = Instance.new("Beam")
+	cone.Attachment0, cone.Attachment1 = a, b
+	cone.Width0, cone.Width1 = top, bottom
+	cone.Color = ColorSequence.new(color)
+	cone.Transparency = NumberSequence.new(0.72, 1)
+	cone.LightEmission, cone.LightInfluence = 1, 0
+	cone.FaceCamera = true
+	cone.Segments = 8
+	cone.Parent = from
+end
+
+local function particles(on: BasePart, texture: string, color: Color3, rate: number, life: number, speed: number, size: number, alpha: number): ParticleEmitter
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = texture
+	e.Color = ColorSequence.new(color)
+	e.Rate = rate
+	e.Lifetime = NumberRange.new(life * 0.7, life)
+	e.Speed = NumberRange.new(speed * 0.5, speed)
+	e.Size = NumberSequence.new(size)
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, alpha), NumberSequenceKeypoint.new(1, 1) })
+	e.SpreadAngle = Vector2.new(60, 60)
+	e.LightEmission = 0.5
+	e.Parent = on
+	return e
+end
+
+local SPARK = "rbxasset://textures/particles/sparkles_main.dds"
+local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
+local WARM = Color3.fromRGB(255, 190, 110)
+
+-- A street lantern: footed post, arm, caged bulb, a cone of light in the rain and moths around it.
+local function lamp(x: number, z: number, color: Color3, shadows: boolean?)
+	local iron = Color3.fromRGB(30, 32, 38)
+	mirrored(Vector3.new(2.4, 1, 2.4), CFrame.new(x, 0.5, z), iron, Enum.Material.Metal)
+	mirrored(Vector3.new(1.4, 2.4, 1.4), CFrame.new(x, 2, z), iron, Enum.Material.Metal)
+	mirrored(Vector3.new(0.7, 16, 0.7), CFrame.new(x, 10, z), iron, Enum.Material.Metal)
+	part(Vector3.new(3.4, 0.5, 3.4), CFrame.new(x, 20.4, z), iron, Enum.Material.Metal)
+	part(Vector3.new(1.6, 0.6, 1.6), CFrame.new(x, 20.9, z), iron, Enum.Material.Metal)
+	part(Vector3.new(2.6, 0.3, 2.6), CFrame.new(x, 17.8, z), iron, Enum.Material.Metal)
+	for _, dx in { -1.15, 1.15 } do
+		for _, dz in { -1.15, 1.15 } do
+			part(Vector3.new(0.18, 2.4, 0.18), CFrame.new(x + dx, 19, z + dz), iron, Enum.Material.Metal)
+		end
+	end
+	local bulb = mirrored(Vector3.new(1.7, 2, 1.7), CFrame.new(x, 19, z), color, Enum.Material.Neon)
+	local glow = Instance.new("PointLight")
+	glow.Color, glow.Range, glow.Brightness = color, 60, 4.5
+	glow.Shadows = shadows == true
+	glow:SetAttribute("Flicker", 4.5)
+	glow.Parent = bulb
+	beam(bulb, Vector3.new(x, 0.2, z), color, 2, 22)
+	particles(bulb, SPARK, WARM, 4, 2.5, 2, 0.25, 0.2)
+end
+
+-- A barrel fire with flames, sparks and smoke.
+local function fireBarrel(at: Vector3)
+	local barrel = mirrored(Vector3.new(3, 4, 3), CFrame.new(at.X, 2, at.Z), RUST, Enum.Material.CorrodedMetal)
+	local fire = Instance.new("Fire")
+	fire.Size, fire.Heat = 6, 10
+	fire.Parent = barrel
+	light(barrel, Color3.fromRGB(255, 136, 44), 34, 3.5)
+	local sparks = particles(barrel, SPARK, Color3.fromRGB(255, 160, 60), 14, 2.2, 7, 0.35, 0)
+	sparks.EmissionDirection = Enum.NormalId.Top
+	sparks.SpreadAngle = Vector2.new(20, 20)
+	sparks.Acceleration = Vector3.new(0, 2, 0)
+end
+
+-- Ground mist drifting over an area.
+local function mist(x: number, z: number, width: number, depth: number)
+	local holder = part(Vector3.new(width, 0.2, depth), CFrame.new(x, 1, z), ASPHALT, Enum.Material.SmoothPlastic)
+	holder.Transparency = 1
+	holder.CanCollide, holder.CanQuery = false, false
+	local fog = particles(holder, SMOKE, Color3.fromRGB(150, 168, 205), 5, 9, 1.5, 11, 0.9)
+	fog.EmissionDirection = Enum.NormalId.Top
+	fog.SpreadAngle = Vector2.new(85, 85)
+	fog.LightEmission = 0.15
+	fog.RotSpeed = NumberRange.new(-8, 8)
+end
+
+-- A picture on a framed board, lit from itself.
+local function poster(asset: number, cf: CFrame, width: number, height: number)
+	part(Vector3.new(width + 1, height + 1, 0.6), cf * CFrame.new(0, 0, 0.35), Color3.fromRGB(24, 26, 32), Enum.Material.Metal)
+	local board = part(Vector3.new(width, height, 0.2), cf, Color3.fromRGB(10, 10, 14), Enum.Material.SmoothPlastic)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.LightInfluence = 0
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 30
+	gui.Parent = board
+	local picture = Instance.new("ImageLabel")
+	picture.Size = UDim2.fromScale(1, 1)
+	picture.BackgroundTransparency = 1
+	picture.Image = "rbxassetid://" .. asset
+	picture.Parent = gui
+	light(board, Color3.fromRGB(255, 110, 90), 16, 1)
 end
 
 local function neonText(text: string, cf: CFrame, size: Vector3, color: Color3)
@@ -153,13 +248,13 @@ function Map.arena()
 	lamp(0, -30, Color3.fromRGB(255, 176, 90))
 	lamp(-28, 16, Color3.fromRGB(90, 220, 255))
 	lamp(28, 16, Color3.fromRGB(255, 80, 120))
-	-- burning barrels
 	for _, at in { Vector3.new(-24, 0, -54), Vector3.new(60, 0, 20), Vector3.new(-66, 0, -66), Vector3.new(30, 0, 74) } do
-		local barrel = mirrored(Vector3.new(3, 4, 3), CFrame.new(at.X, 2, at.Z), RUST, Enum.Material.CorrodedMetal)
-		local fire = Instance.new("Fire")
-		fire.Size, fire.Heat = 5, 9
-		fire.Parent = barrel
-		light(barrel, Color3.fromRGB(255, 130, 40), 30, 2)
+		fireBarrel(at)
+	end
+	for _, x in { -55, 55 } do
+		for _, z in { -55, 55 } do
+			mist(x, z, 60, 60)
+		end
 	end
 	neonText("DEAD RAIN", CFrame.new(0, 24, -half + 0.6) * CFrame.Angles(0, math.pi, 0), Vector3.new(70, 14, 1), Color3.fromRGB(255, 70, 60))
 end
@@ -168,46 +263,157 @@ Map.Pads = { Vector3.new(-36, 0, -30), Vector3.new(-12, 0, -34), Vector3.new(12,
 Map.PadRadius = 8
 
 -- Returns the sign above every squad pad and the leaderboard text.
-local PORTALS = { Color3.fromRGB(70, 200, 255), Color3.fromRGB(110, 230, 120), Color3.fromRGB(255, 190, 60), Color3.fromRGB(236, 100, 200) }
+local PORTALS = { Color3.fromRGB(60, 200, 255), Color3.fromRGB(90, 255, 130), Color3.fromRGB(255, 180, 50), Color3.fromRGB(255, 80, 190) }
 
-local function tree(x: number, z: number)
-	part(Vector3.new(2, 8, 2), CFrame.new(x, 4, z), Color3.fromRGB(122, 84, 52), Enum.Material.Wood)
-	for i, size in { 9, 7, 4 } do
-		local crown = part(Vector3.one * size, CFrame.new(x, 8 + (i - 1) * 3, z), Color3.fromRGB(86, 190, 92), Enum.Material.SmoothPlastic)
-		crown.Shape = Enum.PartType.Ball
-		crown.CanCollide = false
+local function box(x: number, y: number, z: number, size: Vector3, yaw: number, color: Color3, material: Enum.Material): Part
+	return part(size, CFrame.new(x, y, z) * CFrame.Angles(0, math.rad(yaw), 0), color, material)
+end
+
+-- A chain link fence, so the dead walking outside can be seen.
+local function fence(half: number)
+	local iron = Color3.fromRGB(70, 74, 84)
+	for i = 0, 3 do
+		local turn = CFrame.Angles(0, i * math.pi / 2, 0)
+		for x = -half, half, 8 do
+			part(Vector3.new(0.6, 11, 0.6), turn * CFrame.new(x, 5.5, -half), iron, Enum.Material.Metal)
+		end
+		for _, y in { 1.5, 5, 8.5, 10.8 } do
+			part(Vector3.new(half * 2, 0.22, 0.22), turn * CFrame.new(0, y, -half), iron, Enum.Material.Metal)
+		end
+		for x = -half + 2, half - 2, 4 do
+			part(Vector3.new(0.12, 10, 0.12), turn * CFrame.new(x, 5.2, -half), iron, Enum.Material.Metal)
+		end
+		local barrier = part(Vector3.new(half * 2, 60, 1), turn * CFrame.new(0, 30, -half - 0.6), iron, Enum.Material.Metal)
+		barrier.Transparency = 1
 	end
 end
 
--- A sunny camp: each squad pad is a coloured gate into the fight.
+local function wreck(x: number, z: number, yaw: number, paint: Color3)
+	local at = CFrame.new(x, 0, z) * CFrame.Angles(0, math.rad(yaw), 0)
+	local function piece(size: Vector3, offset: CFrame, color: Color3, material: Enum.Material)
+		mirrored(size, at * offset, color, material)
+	end
+	piece(Vector3.new(7, 2, 14), CFrame.new(0, 2.2, 0), paint, Enum.Material.CorrodedMetal)
+	piece(Vector3.new(6.4, 2, 6.5), CFrame.new(0, 4.2, 1), paint, Enum.Material.CorrodedMetal)
+	piece(Vector3.new(6.6, 1.4, 5.6), CFrame.new(0, 4.3, 1), Color3.fromRGB(24, 34, 44), Enum.Material.Glass)
+	for _, dx in { -3.6, 3.6 } do
+		for _, dz in { -4.6, 4.6 } do
+			local wheel = part(Vector3.new(1, 3, 3), at * CFrame.new(dx, 1.5, dz), Color3.fromRGB(16, 16, 18), Enum.Material.SmoothPlastic)
+			wheel.Shape = Enum.PartType.Cylinder
+		end
+	end
+	for _, dx in { -2.4, 2.4 } do
+		piece(Vector3.new(1.2, 0.7, 0.2), CFrame.new(dx, 2.5, -7.05), Color3.fromRGB(255, 232, 170), Enum.Material.Neon)
+		piece(Vector3.new(1.2, 0.5, 0.2), CFrame.new(dx, 2.5, 7.05), Color3.fromRGB(255, 50, 40), Enum.Material.Neon)
+	end
+end
+
+local function sandbags(x: number, z: number, yaw: number)
+	local at = CFrame.new(x, 0, z) * CFrame.Angles(0, math.rad(yaw), 0)
+	for row = 0, 2 do
+		for i = -2, 1 do
+			local bag = part(Vector3.new(3, 1.1, 1.8), at * CFrame.new(i * 3 + 1.5 + (row % 2) * 1.2, 0.55 + row * 1.05, 0), Color3.fromRGB(126, 108, 76), Enum.Material.Fabric)
+			bag.Shape = Enum.PartType.Block
+		end
+	end
+end
+
+local function tent(x: number, z: number, yaw: number)
+	local at = CFrame.new(x, 0, z) * CFrame.Angles(0, math.rad(yaw), 0)
+	for _, side in { -1, 1 } do
+		part(Vector3.new(0.3, 9.6, 12), at * CFrame.new(side * 3.4, 4, 0) * CFrame.Angles(0, 0, math.rad(side * 46)), Color3.fromRGB(66, 82, 58), Enum.Material.Fabric)
+	end
+	local bulb = part(Vector3.new(0.7, 0.9, 0.7), at * CFrame.new(0, 5.6, 0), WARM, Enum.Material.Neon)
+	light(bulb, WARM, 22, 3)
+end
+
+-- A watchtower whose searchlight sweeps over the camp.
+local function tower(x: number, z: number)
+	local wood = Color3.fromRGB(66, 48, 34)
+	for _, dx in { -3, 3 } do
+		for _, dz in { -3, 3 } do
+			part(Vector3.new(0.9, 24, 0.9), CFrame.new(x + dx, 12, z + dz), wood, Enum.Material.Wood)
+		end
+	end
+	box(x, 24, z, Vector3.new(9, 0.8, 9), 0, wood, Enum.Material.WoodPlanks)
+	box(x, 30, z, Vector3.new(10, 0.6, 10), 0, Color3.fromRGB(52, 56, 64), Enum.Material.CorrodedMetal)
+	local head = part(Vector3.new(2, 2, 2.4), CFrame.new(x, 26, z), Color3.fromRGB(235, 240, 255), Enum.Material.Neon)
+	head.CanCollide = false
+	local spot = Instance.new("SpotLight")
+	spot.Face, spot.Angle, spot.Range, spot.Brightness = Enum.NormalId.Front, 36, 60, 8
+	spot.Shadows = true
+	spot.Parent = head
+	local a, b = Instance.new("Attachment"), Instance.new("Attachment")
+	a.Parent, b.Parent = head, head
+	b.Position = Vector3.new(0, 0, -52)
+	local cone = Instance.new("Beam")
+	cone.Attachment0, cone.Attachment1 = a, b
+	cone.Width0, cone.Width1 = 2, 16
+	cone.Transparency = NumberSequence.new(0.78, 1)
+	cone.LightEmission, cone.LightInfluence = 1, 0
+	cone.FaceCamera = true
+	cone.Parent = head
+	head.CFrame = CFrame.lookAt(head.CFrame.Position, Vector3.new(0, 0, 0))
+	head:SetAttribute("Sweep", true)
+end
+
+-- A survivor camp at night in the rain; each squad pad is a turning gate into the fight.
 function Map.lobby(): ({ TextLabel }, TextLabel)
 	reset()
-	local floor = part(Vector3.new(128, 1, 128), CFrame.new(0, -0.5, 0), Color3.fromRGB(122, 196, 104), Enum.Material.Grass)
-	floor.Name = "Floor"
-	part(Vector3.new(16, 0.1, 70), CFrame.new(0, 0.05, 0), Color3.fromRGB(226, 212, 176), Enum.Material.Sand).CanCollide = false
-	part(Vector3.new(92, 0.1, 16), CFrame.new(0, 0.06, -30), Color3.fromRGB(226, 212, 176), Enum.Material.Sand).CanCollide = false
-	walls(64)
+	ground(96)
+	fence(64)
 	spawnPoint(0, 22)
 	local signs = {}
 	for i, at in Map.Pads do
 		local color = PORTALS[i]
-		local disc = part(Vector3.new(0.3, Map.PadRadius * 2, Map.PadRadius * 2), CFrame.new(at.X, 0.25, at.Z) * CFrame.Angles(0, 0, math.pi / 2), color, Enum.Material.Neon)
+		local disc = part(Vector3.new(0.3, Map.PadRadius * 2, Map.PadRadius * 2), CFrame.new(at.X, 0.15, at.Z) * CFrame.Angles(0, 0, math.pi / 2), color, Enum.Material.Neon)
 		disc.Shape = Enum.PartType.Cylinder
-		disc.Transparency = 0.4
+		disc.Transparency = 0.6
 		disc.CanCollide = false
-		for _, side in { -1, 1 } do
-			part(Vector3.new(2, 14, 2), CFrame.new(at.X + side * 9, 7, at.Z - 9), color, Enum.Material.SmoothPlastic)
+		light(disc, color, 26, 2.5)
+		local rise = particles(disc, SPARK, color, 16, 2.5, 4, 0.5, 0.1)
+		rise.EmissionDirection = Enum.NormalId.Right -- the disc lies on its side
+		rise.SpreadAngle = Vector2.new(5, 5)
+		-- the gate: a ring of segments that turns around its own middle
+		local middle = CFrame.new(at.X, 9, at.Z - 9)
+		for segment = 0, 23 do
+			local angle = segment / 24 * 2 * math.pi
+			local offset = CFrame.Angles(0, 0, angle) * CFrame.new(0, 8.4, 0)
+			local lit = segment % 3 == 0
+			local piece = part(Vector3.new(2.3, if lit then 0.7 else 1.3, if lit then 1.5 else 1.1), middle * offset, if lit then color else Color3.fromRGB(34, 36, 44), if lit then Enum.Material.Neon else Enum.Material.Metal)
+			piece.CanCollide = false
+			piece:SetAttribute("Spin", middle.Position)
 		end
-		part(Vector3.new(20, 2, 2), CFrame.new(at.X, 15, at.Z - 9), color, Enum.Material.SmoothPlastic)
-		signs[i] = neonText("SQUAD " .. i .. "\nDraufstellen", CFrame.new(at.X, 10, at.Z - 9) * CFrame.Angles(0, math.pi, 0), Vector3.new(15, 6, 0.4), color)
+		local veil = part(Vector3.new(0.2, 15, 15), middle * CFrame.Angles(0, math.pi / 2, 0), color, Enum.Material.ForceField)
+		veil.Shape = Enum.PartType.Cylinder
+		veil.CanCollide = false
+		signs[i] = neonText("SQUAD " .. i .. "\nDraufstellen", CFrame.new(at.X, 20.5, at.Z - 9) * CFrame.Angles(0, math.pi, 0), Vector3.new(15, 5, 0.4), color)
 	end
-	neonText("DEAD RAIN", CFrame.new(0, 24, -58) * CFrame.Angles(0, math.pi, 0), Vector3.new(60, 12, 1), Color3.fromRGB(255, 70, 60))
+	neonText("DEAD RAIN", CFrame.new(0, 31, -60) * CFrame.Angles(0, math.pi, 0), Vector3.new(60, 11, 1), Color3.fromRGB(255, 62, 52))
+	poster(103189077281914, CFrame.new(0, 15, -60) * CFrame.Angles(0, math.pi, 0), 34, 19)
+	poster(95358349246138, CFrame.new(-60, 11, 22) * CFrame.Angles(0, math.rad(-90), 0), 13.5, 18)
+	poster(73187121624047, CFrame.new(-60, 10, 42) * CFrame.Angles(0, math.rad(-90), 0), 15, 15)
 	local board = neonText("BESTE ÜBERLEBENDE", CFrame.new(44, 9, 8) * CFrame.Angles(0, math.rad(90), 0), Vector3.new(24, 15, 0.6), Color3.fromRGB(255, 214, 120))
-	for _, at in { { -50, -44 }, { 50, -44 }, { -52, -8 }, { 54, -16 }, { -50, 30 }, { 50, 32 }, { -28, 48 }, { 28, 48 } } do
-		tree(at[1], at[2])
+	for _, at in { { -20, 6 }, { 20, 6 }, { -48, -14 }, { 48, -18 }, { -40, 40 }, { 40, 40 } } do
+		lamp(at[1], at[2], WARM, math.abs(at[1]) == 20)
+	end
+	for _, at in { Vector3.new(0, 0, -2), Vector3.new(-48, 0, 8), Vector3.new(34, 0, 26) } do
+		fireBarrel(at)
 	end
 	for i, color in CONTAINERS do
-		part(Vector3.new(18, 9, 9), CFrame.new(-56, 4.5, -36 + i * 18) * CFrame.Angles(0, math.rad(90), 0), color:Lerp(Color3.new(1, 1, 1), 0.2), Enum.Material.SmoothPlastic)
+		mirrored(Vector3.new(16, 8, 8), CFrame.new(-54, 4, -52 + i * 9) * CFrame.Angles(0, math.rad(84 + i * 5), 0), color, Enum.Material.CorrodedMetal)
+	end
+	wreck(46, 44, 30, Color3.fromRGB(116, 44, 36))
+	wreck(-34, 50, -74, Color3.fromRGB(48, 72, 104))
+	sandbags(-14, 46, 0)
+	sandbags(14, 46, 0)
+	sandbags(52, -36, 90)
+	tent(-28, 24, 30)
+	tent(28, 40, -40)
+	tower(-52, -52)
+	tower(52, -52)
+	for _, at in { { -30, -20 }, { 30, -20 }, { -30, 34 }, { 30, 34 } } do
+		mist(at[1], at[2], 50, 45)
 	end
 	return signs, board
 end

@@ -156,7 +156,11 @@ function Menus.start(gui: ScreenGui, remote: RemoteEvent)
 	end
 	-- big round buttons on the left, two by two
 	local function round(column: number, row: number, icon: string, caption: string, color: Color3, run: () -> ()): TextButton
-		local b = Ui.button(gui, "", UDim2.fromOffset(68, 68), UDim2.new(0, 12 + column * 78, 0.34, row * 78), color, run)
+		local b = Ui.button(gui, "", UDim2.fromOffset(68, 68), UDim2.new(0, 12 + column * 78, 0.34, row * 78), color:Lerp(Ui.Dark, 0.72), run)
+		local ring = b:FindFirstChildOfClass("UIStroke")
+		if ring then
+			ring.Color, ring.Thickness, ring.Transparency = color, 2, 0.1
+		end
 		Ui.icon(b, icon, UDim2.fromOffset(36, 36), UDim2.new(0.5, 0, 0.4, 0))
 		local text = Ui.label(b, caption, UDim2.new(1, -4, 0, 14), UDim2.new(0, 2, 1, -18), 11)
 		text.TextScaled = true

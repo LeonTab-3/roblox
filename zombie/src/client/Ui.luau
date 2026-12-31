@@ -1,5 +1,6 @@
 --!strict
 -- Small helpers so the interface code stays readable.
+local TweenService = game:GetService("TweenService")
 local Sounds = require(script.Parent.Sounds)
 
 local Ui = {}
@@ -77,12 +78,29 @@ function Ui.button(parent: Instance, text: string, size: UDim2, position: UDim2,
 	b.AutoButtonColor = true
 	b.Parent = parent
 	corner(b, 10)
-	outline(b, Ui.White, 0.78)
+	outline(b, Ui.White, 0.7)
 	local shade = Instance.new("UIGradient")
 	shade.Rotation = 90
-	shade.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(196, 196, 204))
+	shade.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(214, 214, 224)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 150, 166)),
+	})
 	shade.Parent = b
+	local give = Instance.new("UIScale")
+	give.Parent = b
+	local function to(scale: number)
+		TweenService:Create(give, TweenInfo.new(0.1), { Scale = scale }):Play()
+	end
+	b.MouseEnter:Connect(function()
+		to(1.05)
+	end)
+	b.MouseLeave:Connect(function()
+		to(1)
+	end)
 	b.Activated:Connect(function()
+		give.Scale = 0.92
+		to(1)
 		Sounds.play("click")
 		run()
 	end)
@@ -159,6 +177,19 @@ function Ui.window(parent: Instance, title: string, width: number, height: numbe
 			scale.Scale = math.min(1, (view.X - 20) / width, (view.Y - 20) / height)
 		end
 	end
+	local glass = Instance.new("UIGradient")
+	glass.Rotation = 90
+	glass.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 150, 170))
+	glass.Parent = window
+	Ui.frame(window, UDim2.new(1, -24, 0, 2), UDim2.fromOffset(12, 45), Ui.Red, 0)
+	local full = scale.Scale
+	window:GetPropertyChangedSignal("Visible"):Connect(function()
+		full = math.max(full, 0.1)
+		if window.Visible then
+			scale.Scale = full * 0.85
+			TweenService:Create(scale, TweenInfo.new(0.22, Enum.EasingStyle.Back), { Scale = full }):Play()
+		end
+	end)
 	Ui.label(window, title, UDim2.new(1, -60, 0, 40), UDim2.fromOffset(12, 4), 22, Ui.Gold)
 	local close = Ui.button(window, "X", UDim2.fromOffset(34, 34), UDim2.new(1, -42, 0, 8), Ui.Red, function()
 		window.Visible = false

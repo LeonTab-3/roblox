@@ -39,32 +39,18 @@ end
 
 function Weather.start(weak: boolean)
 	local sky = carrier(Vector3.new(90, 1, 90))
-	emitter(sky, if weak then 80 else 260, 0.55, 90, 0.5, 3)
+	emitter(sky, if weak then 200 else 700, 0.55, 90, 0.5, 3)
 	local floor = carrier(Vector3.new(70, 0.1, 70))
-	local splash = emitter(floor, if weak then 20 else 70, 0.25, 0.01, 0.35, -0.7)
+	local splash = emitter(floor, if weak then 45 else 190, 0.25, 0.01, 0.35, -0.7)
 	splash.EmissionDirection = Enum.NormalId.Top
 
 	-- A soft light that travels with the player, so zombies nearby are never lost in the dark.
 	local lantern = carrier(Vector3.one * 0.2)
 	local glow = Instance.new("PointLight")
 	glow.Color = Color3.fromRGB(214, 226, 255)
-	glow.Range, glow.Brightness, glow.Shadows = 24, 0.25, false
+	glow.Range, glow.Brightness, glow.Shadows = 30, 0.7, false
 	glow.Parent = lantern
 	local flashIn, flash = 8, 0
-	-- the camp is sunny; rain and lightning belong to the fight
-	local rain = { [sky] = true, [floor] = true }
-	local function weather()
-		local on = workspace:GetAttribute("Mode") == "match"
-		for holder in rain do
-			for _, child in holder:GetChildren() do
-				if child:IsA("ParticleEmitter") then
-					child.Enabled = on
-				end
-			end
-		end
-	end
-	weather()
-	workspace:GetAttributeChangedSignal("Mode"):Connect(weather)
 	local base = Lighting.ExposureCompensation
 	RunService.RenderStepped:Connect(function(dt)
 		local camera = workspace.CurrentCamera
@@ -76,7 +62,7 @@ function Weather.start(weak: boolean)
 		sky.CFrame = CFrame.new(at.X, at.Y + 34, at.Z)
 		floor.CFrame = CFrame.new(at.X, 0.15, at.Z)
 		flashIn -= dt
-		if flashIn <= 0 and workspace:GetAttribute("Mode") == "match" then
+		if flashIn <= 0 then
 			flashIn = random:NextNumber(9, 24)
 			flash = 0.45
 			task.delay(random:NextNumber(0.4, 1.6), function()
@@ -85,7 +71,7 @@ function Weather.start(weak: boolean)
 		end
 		flash = math.max(0, flash - dt)
 		-- two quick flickers
-		local strength = if flash > 0.35 or (flash > 0.1 and flash < 0.22) then 0.5 else 0
+		local strength = if flash > 0.35 or (flash > 0.1 and flash < 0.22) then 0.9 else 0
 		Lighting.ExposureCompensation = base + strength
 	end)
 end
