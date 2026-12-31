@@ -21,7 +21,7 @@ local action: RemoteEvent
 
 local state: any = nil
 local model: Model? = nil
-local parts: { { part: BasePart, offset: CFrame, mag: boolean? } } = {}
+local parts: { { part: BasePart, offset: CFrame, mag: boolean?, arm: boolean? } } = {}
 local muzzle = Vector3.zero
 local shownKey = ""
 local holding, aiming = false, false
@@ -30,6 +30,8 @@ local reloadTime = 1
 local reloadToken = 0
 local predicted = 0
 local enabled = false
+-- Over the shoulder or first person. Either way you aim with the crosshair and fire yourself.
+Weapons.thirdPerson = true
 
 local function current(): Config.Weapon?
 	return state and Config.WeaponById[state.current]
@@ -126,6 +128,14 @@ function Weapons.progress(): number?
 	return math.clamp(1 - (reloadUntil - now) / reloadTime, 0, 1)
 end
 
+local function body(): (BasePart?, Humanoid?)
+	local character = player.Character
+	if not character then
+		return nil, nil
+	end
+	return character:FindFirstChild("HumanoidRootPart") :: BasePart?, character:FindFirstChildOfClass("Humanoid")
+end
+
 local function shoot()
 	local w = current()
 	local camera = workspace.CurrentCamera
@@ -140,12 +150,20 @@ local function shoot()
 	end
 	predicted -= 1
 	cooldown = now + 1 / Rules.stats(w.id, state.upgrades and state.upgrades[w.id], state.perks or {}).rate
-	local origin = camera.CFrame.Position
+	local view = camera.CFrame
+	local tip = camera.CFrame * (CFrame.new(0.55, -0.55, -1.4) * CFrame.new(muzzle))
+	local root = body()
+	if Weapons.thirdPerson and root then
+		-- The ray follows the crosshair, starting level with the character, not behind it.
+		local skip = math.max(0, (root.Position - view.Position):Dot(view.LookVector))
+		view = view.Rotation + (view.Position + view.LookVector * skip)
+		tip = CFrame.new((root.CFrame * CFrame.new(1.2, 0.4, -1.4)).Position) * view.Rotation * CFrame.new(muzzle)
+	end
+	local origin = view.Position
 	local hits = {}
 	local spread = math.rad(w.spread * (if aiming then 0.45 else 1))
-	local tip = camera.CFrame * (CFrame.new(0.55, -0.55, -1.4) * CFrame.new(muzzle))
 	for pellet = 1, w.pellets do
-		local look = camera.CFrame * CFrame.Angles(random:NextNumber(-spread, spread), random:NextNumber(-spread, spread), 0)
+		local look = view * CFrame.Angles(random:NextNumber(-spread, spread), random:NextNumber(-spread, spread), 0)
 		local direction = look.LookVector
 		local from, struck = origin, {}
 		for _ = 1, w.pierce do
@@ -158,10 +176,12 @@ local function shoot()
 			end
 			struck[id] = true
 			table.insert(hits, { id = id, head = head })
+			local level = state.upgrades and state.upgrades[w.id] and state.upgrades[w.id].damage
+			ZombieView.damage(id, Rules.damage(w.id, head, state.perks or {}, level))
 			from = point + direction * 1.5
 		end
 	end
-	action:FireServer("fire", { weapon = w.id, direction = camera.CFrame.LookVector, hits = hits })
+	action:FireServer("fire", { weapon = w.id, direction = view.LookVector, hits = hits })
 	flash(tip)
 	Sounds.shot(w.sound, w.pitch)
 	if w.id == "shotgun" then
@@ -212,11 +232,35 @@ function Weapons.update(new: any)
 	end
 end
 
+local function applyView()
+	local _, humanoid = body()
+	if humanoid then
+		humanoid.AutoRotate = not (enabled and Weapons.thirdPerson)
+		humanoid.CameraOffset = if enabled and Weapons.thirdPerson then Vector3.new(2.2, 1, 0) else Vector3.zero
+	end
+	if not enabled then
+		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+		return
+	end
+	if Weapons.thirdPerson then
+		player.CameraMode = Enum.CameraMode.Classic
+		player.CameraMaxZoomDistance = 11
+		player.CameraMinZoomDistance = 11
+	else
+		player.CameraMinZoomDistance = 0.5
+		player.CameraMode = Enum.CameraMode.LockFirstPerson
+		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+	end
+end
+
 function Weapons.enable(on: boolean)
 	enabled = on
-	if on then
-		player.CameraMode = Enum.CameraMode.LockFirstPerson
-	end
+	applyView()
+end
+
+function Weapons.toggleView()
+	Weapons.thirdPerson = not Weapons.thirdPerson
+	applyView()
 end
 
 function Weapons.start(remote: RemoteEvent)
@@ -248,6 +292,7 @@ function Weapons.start(remote: RemoteEvent)
 	end
 	bind("reload", Weapons.reload, Enum.KeyCode.R, Enum.KeyCode.ButtonX)
 	bind("swap", Weapons.cycle, Enum.KeyCode.Q, Enum.KeyCode.ButtonY)
+	bind("view", Weapons.toggleView, Enum.KeyCode.C)
 	for index, w in Config.Weapons do
 		bind("weapon" .. index, function()
 			if state and state.weapons[w.id] then
@@ -263,14 +308,26 @@ function Weapons.start(remote: RemoteEvent)
 		if not camera or not w then
 			return
 		end
+		local root, humanoid = body()
 		if holding and w.auto then
 			shoot()
+		end
+		if Weapons.thirdPerson and canShoot() and root and humanoid then
+			-- the character looks where you aim; a new character gets the settings too
+			if humanoid.AutoRotate then
+				applyView()
+			end
+			local look = camera.CFrame.LookVector
+			if Vector3.new(look.X, 0, look.Z).Magnitude > 0.05 then
+				root.CFrame = CFrame.lookAt(root.Position, root.Position + Vector3.new(look.X, 0, look.Z))
+			end
+			if UserInputService.MouseEnabled then
+				UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+			end
 		end
 		kick = math.max(0, kick - dt * 6 * math.max(0.3, kick))
 		swap = math.max(0, swap - dt)
 		camera.FieldOfView += ((if aiming then (if w.id == "sniper" then 22 else 50) else 76) - camera.FieldOfView) * math.min(1, dt * 14)
-		local character = player.Character
-		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local walk = if humanoid and humanoid.MoveDirection.Magnitude > 0.1 then 1 else 0.15
 		local bob = Vector3.new(math.sin(now * 8) * 0.03, math.abs(math.cos(now * 8)) * 0.03, 0) * walk
 		local hold = if aiming then Vector3.new(0, -0.55, -1.1) else Vector3.new(0.55, -0.62, -1.3)
@@ -280,10 +337,15 @@ function Weapons.start(remote: RemoteEvent)
 		local out = if progress then math.clamp(math.min((progress - 0.15) * 5, (0.7 - progress) * 5), 0, 1) else 0
 		local dip = CFrame.new(0, -0.3 * tip, 0) * CFrame.Angles(math.rad(-20) * tip, 0, math.rad(28) * tip)
 		local base = camera.CFrame * CFrame.new(hold + bob + Vector3.new(0, -swap * 2, kick * 0.22)) * CFrame.Angles(kick * 0.12, 0, 0) * dip
+		if Weapons.thirdPerson and root then
+			-- held beside the character, pointing where you aim
+			local hand = (root.CFrame * CFrame.new(1.2, 0.2, -1.4)).Position
+			base = CFrame.new(hand) * camera.CFrame.Rotation * CFrame.new(0, 0, kick * 0.22) * dip
+		end
 		local visible = canShoot() and not (aiming and w.id == "sniper")
 		for _, entry in parts do
 			entry.part.CFrame = base * (if entry.mag then CFrame.new(0, -0.9 * out, 0) * entry.offset else entry.offset)
-			entry.part.LocalTransparencyModifier = if visible then 0 else 1
+			entry.part.LocalTransparencyModifier = if visible and not (entry.arm and Weapons.thirdPerson) then 0 else 1
 		end
 	end)
 end

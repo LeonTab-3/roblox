@@ -201,17 +201,17 @@ function Rig.pose(zombie: Zombie, root: CFrame, t: number, state: string, parts:
 end
 
 -- A first-person gun. Parts are positioned relative to the grip; -Z is the muzzle.
-function Rig.gun(id: string): (Model, { { part: BasePart, offset: CFrame, mag: boolean? } }, Vector3)
+function Rig.gun(id: string): (Model, { { part: BasePart, offset: CFrame, mag: boolean?, arm: boolean? } }, Vector3)
 	local model = Instance.new("Model")
 	model.Name = id
-	local parts: { { part: BasePart, offset: CFrame, mag: boolean? } } = {}
+	local parts: { { part: BasePart, offset: CFrame, mag: boolean?, arm: boolean? } } = {}
 	local dark, steel = Color3.fromRGB(28, 29, 32), Color3.fromRGB(74, 77, 84)
 	local wood, sleeve = Color3.fromRGB(92, 62, 40), Color3.fromRGB(46, 54, 42)
 	local function add(size: Vector3, at: Vector3, color: Color3, material: Enum.Material?, turn: CFrame?, shape: Enum.PartType?)
 		local offset = CFrame.new(at) * (turn or CFrame.identity)
 		local p = part(model, "Gun", size, offset, color, material or Enum.Material.Metal, shape)
 		p.CastShadow = false
-		table.insert(parts, { part = p :: BasePart, offset = offset, mag = false })
+		table.insert(parts, { part = p :: BasePart, offset = offset, mag = false, arm = false })
 	end
 	local function barrel(radius: number, from: number, to: number, y: number)
 		add(Vector3.new(from - to, radius * 2, radius * 2), Vector3.new(0, y, (from + to) / 2), dark, Enum.Material.Metal, CFrame.Angles(0, math.rad(90), 0), Enum.PartType.Cylinder)
@@ -246,12 +246,16 @@ function Rig.gun(id: string): (Model, { { part: BasePart, offset: CFrame, mag: b
 		add(Vector3.new(1, 0.26, 0.26), Vector3.new(0, 0.68, -0.3), dark, Enum.Material.Metal, CFrame.Angles(0, math.rad(90), 0), Enum.PartType.Cylinder)
 		add(Vector3.new(0.02, 0.2, 0.2), Vector3.new(0, 0.68, -0.82), Color3.fromRGB(90, 190, 255), Enum.Material.Neon, CFrame.Angles(0, math.rad(90), 0), Enum.PartType.Cylinder)
 	end
-	-- arms in sleeves and gloves
+	-- arms in sleeves and gloves, only seen in first person
+	local arms = #parts + 1
 	add(Vector3.new(0.36, 0.4, 0.42), Vector3.new(0.02, -0.18, 0.12), Color3.fromRGB(30, 30, 32), Enum.Material.Leather)
 	add(Vector3.new(0.42, 0.42, 1.5), Vector3.new(0.28, -0.52, 0.95), sleeve, Enum.Material.Fabric, CFrame.Angles(math.rad(22), math.rad(18), 0))
 	local support = if handgun then Vector3.new(-0.18, -0.24, 0.02) else Vector3.new(-0.06, -0.06, -1.1)
 	add(Vector3.new(0.34, 0.32, 0.4), support, Color3.fromRGB(30, 30, 32), Enum.Material.Leather)
 	add(Vector3.new(0.38, 0.38, 1.7), support + Vector3.new(-0.5, -0.45, 0.8), sleeve, Enum.Material.Fabric, CFrame.Angles(math.rad(26), math.rad(-30), 0))
+	for i = arms, #parts do
+		parts[i].arm = true
+	end
 	return model, parts, Vector3.new(0, 0.24, -length - 0.05)
 end
 

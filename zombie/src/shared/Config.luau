@@ -127,6 +127,15 @@ Config.Mutations = {
 	{ id = "titan", name = "Titan", from = 30, color = Color3.fromRGB(190, 90, 255), health = 2.4, speed = 1.05, damage = 1.5, taken = 0.85, regen = 0.01 },
 }
 
+-- Abilities for the run's money, usable during a wave, each with its own cooldown.
+Config.Gear = {
+	{ id = "frost", name = "Frostwelle", price = 70, cooldown = 18, radius = 28, color = Color3.fromRGB(90, 190, 255) },
+	{ id = "heal", name = "Sani-Kreis", price = 120, cooldown = 25, radius = 20, color = Color3.fromRGB(80, 220, 130) },
+	{ id = "strike", name = "Luftschlag", price = 150, cooldown = 30, radius = 17, color = Color3.fromRGB(255, 140, 60) },
+}
+Config.FreezeSeconds = 4
+Config.StrikeDamage = 450
+
 -- Dropped by dead zombies now and then; walking over one helps the whole team.
 Config.PowerUps = {
 	{ id = "double", name = "Doppelter Schaden", color = Color3.fromRGB(255, 70, 70), seconds = 20 },

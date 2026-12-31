@@ -37,6 +37,41 @@ local toastUntil, hitUntil, hurtAlpha, now = 0, 0, 0, 0
 local powers: { [string]: number } = {}
 local drawnShop = ""
 local drawShop: () -> ()
+local autoSkip = false
+local lastPhase = ""
+local trackText: TextLabel
+local dots: { TextLabel } = {}
+local gearButtons: { [string]: { button: TextButton, label: TextLabel, ready: number } } = {}
+local downPanel: Frame, downTime: TextLabel, giveFill: Frame
+local giveSince: number? = nil
+local loadingPanel: Frame, loadingFill: Frame
+local loadingSince: number? = nil
+local LOADING_PICTURE = "rbxassetid://103189077281914"
+local LOADING_SECONDS = 3
+local GIVE_UP_SECONDS = 1.5
+
+-- Boss waves come every tenth wave: the next four, the one ahead lit.
+local function track(wave: number)
+	local first = math.floor(wave / 10) * 10 + 10
+	local away = first - wave
+	trackText.Text = if away == 10 and wave > 0 then "DER BOSS IST DA!" else "ETWAS KOMMT IN " .. away .. " WELLEN …"
+	for i, dot in dots do
+		dot.Text = tostring(first + (i - 1) * 10)
+		dot.BackgroundColor3 = if i == 1 then Ui.Red else Ui.Dark
+	end
+end
+
+function Hud.loading()
+	loadingSince = now
+	loadingPanel.Visible = true
+end
+
+function Hud.gearUsed(id: string, seconds: number)
+	local entry = gearButtons[id]
+	if entry then
+		entry.ready = now + seconds
+	end
+end
 
 local STAT_TEXT: { [string]: string } = { damage = "%d Schaden", mag = "%d Schuss", reload = "%.1f s", rate = "%.1f /s" }
 
@@ -145,8 +180,13 @@ function Hud.state(new: any)
 	if new.cash < shownCash then
 		shownCash = new.cash -- spending shows at once, earning counts up
 	end
-	downText.Text = if new.dead then "DU BIST TOT\nNächste Pause bist du wieder dabei" elseif new.downed > 0 then "AM BODEN  " .. new.downed .. "s\nWarte auf Hilfe" else ""
+	downText.Text = if new.dead then "DU BIST TOT\nNächste Pause bist du wieder dabei" else ""
+	downPanel.Visible = new.downed > 0 and not new.dead
+	downTime.Text = new.downed .. "s"
 	reviveButton.Visible = new.dead or new.downed > 0
+	if not downPanel.Visible then
+		giveSince = nil
+	end
 	drawShop()
 end
 
@@ -186,6 +226,12 @@ function Hud.wave(info: any)
 		subText.Text = info.left .. " Zombies" .. (if event then "  ·  " .. event else "")
 	end
 	readyButton.Visible = info.phase == "intermission"
+	readyButton.Text = string.format("SKIP %d/%d   ", info.votes or 0, info.voters or 1)
+	track(info.wave)
+	if info.phase == "intermission" and lastPhase ~= "intermission" and autoSkip then
+		action:FireServer("ready")
+	end
+	lastPhase = info.phase
 	if info.phase ~= "wave" then
 		bossBar.Visible = false
 	end
@@ -282,17 +328,31 @@ function Hud.start(gui: ScreenGui, remote: RemoteEvent)
 		placed[name] = object
 	end
 
-	local wavePanel = Ui.panel(root, UDim2.new(), UDim2.new())
+	-- the wave in big letters, and the way to the next boss under it
+	local wavePanel = Ui.frame(root, UDim2.new(), UDim2.new(), Ui.Dark, 1)
 	place("wave", wavePanel)
-	waveText = Ui.label(wavePanel, "", UDim2.fromScale(0.96, 0.56), UDim2.fromScale(0.02, 0.02), 22)
-	subText = Ui.label(wavePanel, "", UDim2.fromScale(0.96, 0.4), UDim2.fromScale(0.02, 0.56), 14, Ui.Muted)
-	waveText.TextScaled, subText.TextScaled = true, true
-	bossBar = Ui.frame(root, UDim2.fromOffset(300, 12), UDim2.new(0.5, -150, 0, 82), Color3.fromRGB(8, 10, 16), 0.3)
+	waveText = Ui.label(wavePanel, "", UDim2.fromScale(1, 0.34), UDim2.new(), 26, Color3.fromRGB(255, 92, 74))
+	subText = Ui.label(wavePanel, "", UDim2.fromScale(1, 0.18), UDim2.fromScale(0, 0.33), 14, Ui.White)
+	trackText = Ui.label(wavePanel, "", UDim2.fromScale(1, 0.16), UDim2.fromScale(0, 0.52), 12, Ui.Gold)
+	waveText.TextScaled, subText.TextScaled, trackText.TextScaled = true, true, true
+	local line = Ui.frame(wavePanel, UDim2.fromScale(0.66, 0.04), UDim2.fromScale(0.17, 0.83), Ui.Dark, 0.3)
+	line.BorderSizePixel = 0
+	for i = 1, 4 do
+		local dot = Ui.label(wavePanel, "", UDim2.fromScale(0.11, 0.27), UDim2.fromScale(0.115 + (i - 1) * 0.22, 0.71), 12)
+		dot.BackgroundTransparency = 0.1
+		dot.TextScaled = true
+		local round = Instance.new("UICorner")
+		round.CornerRadius = UDim.new(0.5, 0)
+		round.Parent = dot
+		dots[i] = dot
+	end
+	track(0)
+	bossBar = Ui.frame(root, UDim2.fromOffset(300, 12), UDim2.new(0.5, -150, 0, 108), Color3.fromRGB(8, 10, 16), 0.3)
 	bossFill = Ui.frame(bossBar, UDim2.fromScale(1, 1), UDim2.new(), Ui.Red, 0)
 	bossBar.Visible = false
-	powerText = Ui.label(root, "", UDim2.new(0.6, 0, 0, 24), UDim2.new(0.2, 0, 0, 98), 16, Ui.Gold)
-	toastText = Ui.label(root, "", UDim2.new(0.6, 0, 0, 50), UDim2.new(0.2, 0, 0.27, 0), 19, Ui.Gold)
-	downText = Ui.label(root, "", UDim2.new(0.6, 0, 0, 80), UDim2.new(0.2, 0, 0.6, 0), 24, Ui.Red)
+	powerText = Ui.label(root, "", UDim2.new(0.6, 0, 0, 24), UDim2.new(0.2, 0, 0, 122), 16, Ui.Gold)
+	toastText = Ui.label(root, "", UDim2.new(0.6, 0, 0, 50), UDim2.new(0.2, 0, 0.32, 0), 19, Ui.Gold)
+	downText = Ui.label(root, "", UDim2.new(0.6, 0, 0, 80), UDim2.new(0.2, 0, 0.56, 0), 24, Ui.Red)
 
 	local healthPanel = Ui.panel(root, UDim2.new(), UDim2.new())
 	place("health", healthPanel)
@@ -320,7 +380,7 @@ function Hud.start(gui: ScreenGui, remote: RemoteEvent)
 	place("cash", cashPanel)
 	cashText = Ui.label(cashPanel, "$0", UDim2.fromScale(0.92, 0.86), UDim2.fromScale(0.04, 0.07), 22, Ui.Gold)
 	cashText.TextScaled = true
-	popups = Ui.frame(root, UDim2.fromOffset(130, 60), UDim2.new(1, -140, 0, 60), Ui.Dark, 1)
+	popups = Ui.frame(root, UDim2.fromOffset(130, 60), UDim2.new(1, -260, 0, 8), Ui.Dark, 1)
 
 	shopWindow, shopBody = Ui.window(root, "ARSENAL", 540, 420)
 	shopBody.Position, shopBody.Size = UDim2.fromOffset(10, 94), UDim2.new(1, -20, 1, -102)
@@ -345,16 +405,58 @@ function Hud.start(gui: ScreenGui, remote: RemoteEvent)
 	end
 	shopButton = Ui.button(root, "SHOP [B]", UDim2.new(), UDim2.new(), Color3.fromRGB(176, 118, 36), toggleShop)
 	place("shop", shopButton)
-	readyButton = Ui.button(root, "BEREIT [V]", UDim2.new(), UDim2.new(), Ui.Green, function()
+	readyButton = Ui.button(root, "SKIP [V]", UDim2.new(), UDim2.new(), Color3.fromRGB(232, 140, 40), function()
 		action:FireServer("ready")
 	end)
-	place("ready", readyButton)
+	place("skip", readyButton)
+	local autoButton: TextButton
+	autoButton = Ui.button(root, "AUTO-SKIP", UDim2.new(), UDim2.new(), Color3.fromRGB(150, 44, 52), function()
+		autoSkip = not autoSkip
+		autoButton.BackgroundColor3 = if autoSkip then Ui.Green else Color3.fromRGB(150, 44, 52)
+		if autoSkip and lastPhase == "intermission" then
+			action:FireServer("ready")
+		end
+	end)
+	place("auto", autoButton)
+	local viewButton = Ui.button(root, "SICHT", UDim2.new(), UDim2.new(), Ui.Card, Weapons.toggleView)
+	place("view", viewButton)
+
+	-- abilities, paid with the money of the run
+	for i, gear in Config.Gear do
+		local button = Ui.button(root, "", UDim2.new(), UDim2.new(), gear.color:Lerp(Ui.Dark, 0.45), function()
+			action:FireServer("gear", gear.id)
+		end)
+		local text = Ui.label(button, "", UDim2.fromScale(0.94, 0.9), UDim2.fromScale(0.03, 0.05), 12)
+		text.TextScaled = true
+		text.TextWrapped = true
+		gearButtons[gear.id] = { button = button, label = text, ready = 0 }
+		place("gear" .. i, button)
+	end
 	shopButton.Visible, readyButton.Visible = false, false
-	reviveButton = Ui.button(root, "SOFORT AUFSTEHEN", UDim2.fromOffset(220, 40), UDim2.new(0.5, -110, 0.62, 88), Ui.Gold, function()
+	reviveButton = Ui.button(root, "SOFORT AUFSTEHEN", UDim2.fromOffset(220, 40), UDim2.new(0.5, -110, 0.5, 84), Ui.Gold, function()
 		action:FireServer("robux", "revive")
 	end)
 	reviveButton.Modal = true
 	reviveButton.Visible = false
+	reviveButton.ZIndex = 6
+
+	-- down on the ground: the clock, and a way to give up by holding
+	downPanel = Ui.frame(root, UDim2.fromOffset(300, 190), UDim2.new(0.5, -150, 0.5, -70))
+	downPanel.Visible, downPanel.ZIndex = false, 5
+	Ui.label(downPanel, "DU BIST AM BODEN", UDim2.new(1, 0, 0, 30), UDim2.fromOffset(0, 8), 20, Ui.Red)
+	downTime = Ui.label(downPanel, "", UDim2.new(1, 0, 0, 56), UDim2.fromOffset(0, 40), 46)
+	Ui.label(downPanel, "Halte AUFGEBEN, um zu beenden", UDim2.new(1, 0, 0, 20), UDim2.fromOffset(0, 98), 12, Ui.Muted)
+	local give = Ui.button(downPanel, "AUFGEBEN", UDim2.fromOffset(220, 30), UDim2.fromOffset(40, 120), Color3.fromRGB(150, 44, 52), function() end)
+	give.Modal = true
+	giveFill = Ui.frame(give, UDim2.fromScale(0, 0.16), UDim2.fromScale(0, 0.84), Ui.White, 0.2)
+	give.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			giveSince = now
+		end
+	end)
+	give.InputEnded:Connect(function()
+		giveSince = nil
+	end)
 
 	perkPanel = Ui.frame(root, UDim2.fromOffset(480, 190), UDim2.new(0.5, -240, 0.5, -95))
 	perkPanel.Visible, perkPanel.ZIndex = false, 6
@@ -402,14 +504,30 @@ function Hud.start(gui: ScreenGui, remote: RemoteEvent)
 		end
 	end)
 
-	-- icons on the two side buttons
+	-- the picture shown while the arena is being entered
+	loadingPanel = Ui.frame(root, UDim2.new(1, 0, 1, 80), UDim2.fromOffset(0, -60), Ui.Dark, 0)
+	loadingPanel.Visible, loadingPanel.ZIndex = false, 9
+	local picture = Instance.new("ImageLabel")
+	picture.AnchorPoint = Vector2.new(0.5, 0.5)
+	picture.Position, picture.Size = UDim2.fromScale(0.5, 0.4), UDim2.fromScale(0.8, 0.52)
+	picture.BackgroundTransparency = 1
+	picture.ScaleType = Enum.ScaleType.Fit
+	picture.Image = LOADING_PICTURE
+	picture.ZIndex = 9
+	picture.Parent = loadingPanel
+	local title = Ui.label(loadingPanel, "BEREITE DEN EINSATZ VOR …", UDim2.fromScale(0.8, 0.09), UDim2.fromScale(0.1, 0.68), 30, Ui.Gold)
+	title.TextScaled, title.ZIndex = true, 9
+	loadingFill = Ui.bar(loadingPanel, UDim2.fromScale(0.4, 0.015), UDim2.fromScale(0.3, 0.81), Ui.Gold)
+	loadingFill.ZIndex = 9
+	;(loadingFill.Parent :: Frame).ZIndex = 9
+
 	for name, button in { shop = shopButton, ready = readyButton } :: { [string]: TextButton } do
 		Ui.icon(button, name, UDim2.fromOffset(20, 20), UDim2.new(0, 20, 0.5, 0))
 		button.TextXAlignment = Enum.TextXAlignment.Right
 		button.Text ..= "   "
 	end
 	if UserInputService.TouchEnabled then
-		shopButton.Text, readyButton.Text = "SHOP   ", "BEREIT   "
+		shopButton.Text, readyButton.Text = "SHOP   ", "SKIP   "
 
 		-- A control that reacts to a tap. `run` returns whether it should stay lit.
 		local function pad(name: string, caption: string, accent: Color3, run: () -> boolean?)
@@ -488,6 +606,10 @@ function Hud.start(gui: ScreenGui, remote: RemoteEvent)
 			if object then
 				object.Position, object.Size = UDim2.fromOffset(r.x, r.y), UDim2.fromOffset(r.w, r.h)
 			end
+			if name == "wave" then
+				bossBar.Position = UDim2.new(0.5, -150, 0, r.y + r.h + 2)
+				powerText.Position = UDim2.new(0.2, 0, 0, r.y + r.h + 16)
+			end
 		end
 	end
 	arrange()
@@ -522,6 +644,29 @@ function Hud.start(gui: ScreenGui, remote: RemoteEvent)
 			end
 		end
 		powerText.Text = table.concat(lines, "  ·  ")
+		for _, gear in Config.Gear do
+			local entry = gearButtons[gear.id]
+			local wait = math.ceil(entry.ready - now)
+			entry.button.Visible = lastPhase == "wave"
+			entry.label.Text = if wait > 0 then wait .. "s" else gear.name .. "\n$" .. gear.price
+			entry.button.BackgroundTransparency = if wait > 0 or shownCash < gear.price then 0.5 else 0
+		end
+		if giveSince then
+			local held = (now - giveSince) / GIVE_UP_SECONDS
+			if held >= 1 then
+				giveSince = nil
+				action:FireServer("giveup")
+			end
+		end
+		giveFill.Size = UDim2.fromScale(if giveSince then math.min(1, (now - giveSince) / GIVE_UP_SECONDS) else 0, 0.16)
+		if loadingSince then
+			local done = (now - loadingSince) / LOADING_SECONDS
+			loadingFill.Size = UDim2.fromScale(math.clamp(done, 0, 1), 1)
+			if done >= 1 then
+				loadingSince = nil
+				loadingPanel.Visible = false
+			end
+		end
 		local camera = workspace.CurrentCamera
 		if lamp and camera then
 			lamp.CFrame = camera.CFrame * CFrame.new(0.3, -0.3, -0.5)

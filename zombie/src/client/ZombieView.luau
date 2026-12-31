@@ -150,6 +150,45 @@ function ZombieView.clear()
 	end
 end
 
+local numbers = 0
+
+-- The damage of a hit floats up from the zombie.
+function ZombieView.damage(id: number, amount: number)
+	local entry = shown[id]
+	if not entry or numbers >= 8 then
+		return
+	end
+	numbers += 1
+	local holder = Instance.new("Part")
+	holder.Name = "Damage"
+	holder.Size = Vector3.one * 0.2
+	holder.Transparency, holder.Anchored = 1, true
+	holder.CanCollide, holder.CanQuery, holder.CanTouch = false, false, false
+	holder.Position = Vector3.new(entry.x + random:NextNumber(-1, 1), 5.5 * entry.rig.scale, entry.z)
+	holder.Parent = workspace
+	local board = Instance.new("BillboardGui")
+	board.Size = UDim2.fromOffset(80, 30)
+	board.AlwaysOnTop = true
+	board.Parent = holder
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.GothamBlack
+	label.TextSize = 20
+	label.TextColor3 = Color3.fromRGB(255, 90, 80)
+	label.TextStrokeTransparency = 0.2
+	label.Text = "-" .. math.floor(amount)
+	label.Parent = board
+	task.spawn(function()
+		for _ = 1, 8 do
+			task.wait(0.05)
+			holder.Position += Vector3.new(0, 0.35, 0)
+		end
+		holder:Destroy()
+		numbers -= 1
+	end)
+end
+
 -- Which zombie a ray hits first, and whether it was the head.
 function ZombieView.hit(origin: Vector3, direction: Vector3, range: number): (number?, boolean, Vector3)
 	local params = RaycastParams.new()

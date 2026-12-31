@@ -147,6 +147,12 @@ local function effect(data: any)
 		disc.Transparency = 0.6
 		Sounds.play("roar")
 		task.delay(1.6, unmark, "warn")
+	elseif data.name == "frost" then
+		burst(at, data.radius, Color3.fromRGB(140, 220, 255), 0.5)
+		Sounds.play("power")
+	elseif data.name == "heal" then
+		burst(at, data.radius, Color3.fromRGB(110, 255, 150), 0.5)
+		Sounds.play("power")
 	elseif data.name == "scream" then
 		Sounds.play("roar", 0.6)
 	elseif data.name == "spit" then
@@ -164,6 +170,7 @@ local handlers: { [string]: (any) -> () } = {
 	wave = Hud.wave,
 	match = function()
 		setMatch(true)
+		Hud.loading()
 	end,
 	meta = Menus.update,
 	squad = Menus.squad,
@@ -173,6 +180,9 @@ local handlers: { [string]: (any) -> () } = {
 	end,
 	hit = function()
 		Hud.hit()
+	end,
+	gearUsed = function(data)
+		Hud.gearUsed(data.id, data.seconds)
 	end,
 	coin = Coins.add,
 	coinGone = Coins.take,

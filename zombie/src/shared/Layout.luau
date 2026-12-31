@@ -22,19 +22,25 @@ function Layout.compute(width: number, height: number): { [string]: Rect }
 	local function around(dx: number, dy: number, size: number): Rect
 		return rect(cx + dx * s - size / 2, cy + dy * s - size / 2, size, size)
 	end
-	return {
+	local rects: { [string]: Rect } = {
 		health = rect(m, m, 190 * s, 52 * s),
-		wave = rect(width / 2 - 120 * s, m, 240 * s, 52 * s),
-		cash = rect(width - m - 130 * s, m, 130 * s, 44 * s),
+		wave = rect(width / 2 - 120 * s, m, 240 * s, 96 * s),
+		cash = rect(width - m - 130 * s, m, 130 * s, 36 * s),
+		auto = rect(width - m - 118 * s, m + 40 * s, 118 * s, 28 * s),
+		skip = rect(width - m - 118 * s, m + 72 * s, 118 * s, 28 * s),
 		ammo = rect(width / 2 - 90 * s, height - m - 62 * s, 180 * s, 62 * s),
 		shop = rect(m, height * 0.28, 112 * s, 40 * s),
-		ready = rect(m, height * 0.28 + 48 * s, 112 * s, 40 * s),
-		fire = around(0, 0, big),
-		aim = around(0, -93, small),
-		swap = around(-66, -66, small),
-		reload = around(-93, 0, small),
-		light = around(-132, -48, tiny),
+		view = rect(m, height * 0.28 + 48 * s, 112 * s, 36 * s),
 	}
+	rects.fire = around(0, 0, big)
+	rects.aim = around(0, -93, small)
+	rects.swap = around(-66, -66, small)
+	rects.reload = around(-93, 0, small)
+	rects.light = around(-132, -48, tiny)
+	for i = 1, 3 do
+		rects["gear" .. i] = rect(width / 2 - 79 * s + (i - 1) * 54 * s, height - m - 112 * s, 50 * s, 42 * s)
+	end
+	return rects
 end
 
 return Layout

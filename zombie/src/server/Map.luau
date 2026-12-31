@@ -5,8 +5,8 @@ local Config = require(ReplicatedStorage.Shared.Config)
 
 local Map = {}
 
-local ASPHALT = Color3.fromRGB(46, 50, 62)
-local CONCRETE = Color3.fromRGB(104, 108, 118)
+local ASPHALT = Color3.fromRGB(128, 132, 142)
+local CONCRETE = Color3.fromRGB(150, 150, 156)
 local RUST = Color3.fromRGB(104, 58, 40)
 local CONTAINERS = { Color3.fromRGB(46, 84, 104), Color3.fromRGB(112, 46, 40), Color3.fromRGB(62, 86, 62), Color3.fromRGB(122, 94, 40) }
 

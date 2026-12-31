@@ -19,6 +19,7 @@ export type Zombie = {
 	side: number,
 	attacking: boolean,
 	boost: number,
+	frozen: number,
 	mutation: number,
 }
 export type Target = { x: number, z: number, player: Player }
@@ -81,6 +82,7 @@ function Zombies.spawn(kindId: string, health: number, targets: { Target }, now:
 		side = if nextId % 2 == 0 then 1 else -1,
 		attacking = false,
 		boost = 0,
+		frozen = 0,
 		mutation = mutation,
 	}
 	table.insert(list, zombie)
@@ -119,7 +121,7 @@ function Zombies.update(dt: number, now: number, targets: { Target }, damage: nu
 		if trait and trait.regen > 0 then
 			zombie.health = math.min(zombie.maxHealth, zombie.health + zombie.maxHealth * trait.regen * dt)
 		end
-		if not target then
+		if not target or zombie.frozen > now then
 			continue
 		end
 		zombie.heading = math.atan2(-(target.x - zombie.x), -(target.z - zombie.z))

@@ -27,6 +27,8 @@ export type Survivor = {
 	nextShot: number,
 	reloading: number,
 	reloadToken: number,
+	gearReady: { [string]: number },
+	voted: boolean,
 	upgrades: { [string]: { [string]: number } },
 	downed: number, -- seconds left to be revived, 0 when standing
 	revive: number,
@@ -104,8 +106,22 @@ local function push(s: Survivor)
 	})
 end
 
+local function votes(): (number, number)
+	local yes, all = 0, 0
+	for _, s in survivors do
+		all += 1
+		if s.voted then
+			yes += 1
+		end
+	end
+	return yes, all
+end
+
 local function waveInfo()
+	local yes, all = votes()
 	return {
+		votes = yes,
+		voters = all,
 		wave = wave,
 		phase = phase,
 		seconds = math.ceil(clock),
@@ -153,6 +169,8 @@ local function newSurvivor(player: Player): Survivor
 		nextShot = 0,
 		reloading = 0,
 		reloadToken = 0,
+		gearReady = {},
+		voted = false,
 		upgrades = {},
 		downed = 0,
 		revive = 0,
@@ -351,6 +369,7 @@ local function startIntermission(seconds: number)
 	phase = "intermission"
 	clock = seconds
 	for _, s in survivors do
+		s.voted = false
 		if not standing(s) then
 			revive(s, 0.6)
 		end
@@ -533,6 +552,70 @@ local function improve(s: Survivor, data: any)
 	push(s)
 end
 
+-- The densest group of zombies near a point, as the target of an air strike.
+local function cluster(at: Vector3, radius: number): Zombies.Zombie?
+	local best, most = nil, 0
+	for _, zombie in Zombies.list() do
+		if (zombie.x - at.X) ^ 2 + (zombie.z - at.Z) ^ 2 < 90 ^ 2 then
+			local near = 0
+			for _, other in Zombies.list() do
+				if (other.x - zombie.x) ^ 2 + (other.z - zombie.z) ^ 2 < radius ^ 2 then
+					near += 1
+				end
+			end
+			if near > most then
+				best, most = zombie, near
+			end
+		end
+	end
+	return best
+end
+
+local function useGear(s: Survivor, id: any)
+	if phase ~= "wave" or not standing(s) then
+		return
+	end
+	local at = position(s.player)
+	for _, gear in Config.Gear do
+		if gear.id ~= id or not at then
+			continue
+		end
+		if now < (s.gearReady[gear.id] or 0) then
+			return
+		end
+		if s.cash < gear.price then
+			toast(s.player, "Nicht genug Geld.")
+			return
+		end
+		local target = if gear.id == "strike" then cluster(at, gear.radius) else nil
+		if gear.id == "strike" and not target then
+			return
+		end
+		s.cash -= gear.price
+		s.gearReady[gear.id] = now + gear.cooldown
+		Net.send(s.player, "gearUsed", { id = gear.id, seconds = gear.cooldown })
+		if gear.id == "frost" then
+			Net.all("fx", { name = "frost", x = at.X, z = at.Z, radius = gear.radius })
+			for _, zombie in Zombies.list() do
+				if (zombie.x - at.X) ^ 2 + (zombie.z - at.Z) ^ 2 < gear.radius ^ 2 then
+					zombie.frozen = now + (if zombie.kind == "boss" then 1.5 else Config.FreezeSeconds)
+				end
+			end
+		elseif gear.id == "heal" then
+			Net.all("fx", { name = "heal", x = at.X, z = at.Z, radius = gear.radius })
+			for player, other in survivors do
+				local there = position(player)
+				if there and not other.dead and (there - at).Magnitude < gear.radius then
+					revive(other, 1)
+				end
+			end
+		elseif target then
+			explode(target.x, target.z, gear.radius, Config.StrikeDamage + wave * 20, s.player, 0)
+		end
+		push(s)
+	end
+end
+
 function Match.action(player: Player, name: string, data: any)
 	local s = survivors[player]
 	if name == "lobby" then
@@ -568,9 +651,18 @@ function Match.action(player: Player, name: string, data: any)
 		end
 		movement(s)
 		push(s)
-	elseif name == "ready" and phase == "intermission" and not s.dead then
-		clock = math.min(clock, if #Players:GetPlayers() == 1 then 1 else 8)
+	elseif name == "ready" and phase == "intermission" then
+		s.voted = true
+		local yes, all = votes()
+		if yes >= all then
+			clock = math.min(clock, 1)
+		end
 		announce()
+	elseif name == "gear" then
+		useGear(s, data)
+	elseif name == "giveup" and not s.dead and s.downed > 0 then
+		s.downed, s.dead = 0, true
+		push(s)
 	end
 end
 

@@ -618,6 +618,7 @@ function Harness.open(path)
 	game.PrivateServerId = ""
 	game.PrivateServerOwnerId = 0
 	game:GetService("UserInputService").TouchEnabled = false
+	game:GetService("UserInputService").MouseEnabled = true
 	game:GetService("UserInputService").KeyboardEnabled = true
 	local camera = Instance.new("Camera")
 	camera.ViewportSize = roblox.Vector2.new(1280, 720)

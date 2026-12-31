@@ -190,6 +190,27 @@ test("the server sells and applies upgrades", function()
 	equal(state().cash, cash - price, "unknown stat costs nothing")
 end)
 
+test("abilities cost money, cool down and freeze", function()
+	send("ready")
+	advance(8)
+	equal(state().upgrades.pistol.mag, 1, "still the same run")
+	local zombie = Zombies.list()[1]
+	assert(zombie, "a zombie to freeze")
+	local root = alice.Character:FindFirstChild("HumanoidRootPart")
+	zombie.x, zombie.z = root.Position.X + 12, root.Position.Z
+	local cash = state().cash
+	assert(cash >= 70, "test needs money")
+	send("gear", "frost")
+	equal(state().cash, cash - 70, "price taken")
+	send("gear", "frost")
+	equal(state().cash, cash - 70, "not again while cooling down")
+	local x = zombie.x
+	advance(1)
+	equal(zombie.x, x, "frozen in place")
+	send("gear", "nonsense")
+	equal(state().cash, cash - 70, "unknown ability costs nothing")
+end)
+
 test("nobody can jump", function()
 	local humanoid = alice.Character:FindFirstChildOfClass("Humanoid")
 	equal(humanoid.JumpPower, 0, "jump power")
