@@ -367,11 +367,11 @@ function Hud.start(gui: ScreenGui, remote: RemoteEvent)
 	home.Modal = true
 
 	local lamp: Part? = nil
-	local function flashlight()
+	local function flashlight(): boolean
 		if lamp then
 			lamp:Destroy()
 			lamp = nil
-			return
+			return false
 		end
 		local camera = workspace.CurrentCamera
 		if camera then
@@ -386,6 +386,7 @@ function Hud.start(gui: ScreenGui, remote: RemoteEvent)
 			light.Parent = holder
 			lamp = holder
 		end
+		return lamp ~= nil
 	end
 
 	UserInputService.InputBegan:Connect(function(input, processed)
@@ -401,29 +402,42 @@ function Hud.start(gui: ScreenGui, remote: RemoteEvent)
 		end
 	end)
 
-	local touch = UserInputService.TouchEnabled
-	if touch then
-		shopButton.Text, readyButton.Text = "SHOP", "BEREIT"
-		local function round(object: GuiObject)
-			local c = object:FindFirstChildOfClass("UICorner") :: UICorner
-			c.CornerRadius = UDim.new(0.5, 0)
+	-- icons on the two side buttons
+	for name, button in { shop = shopButton, ready = readyButton } :: { [string]: TextButton } do
+		Ui.icon(button, name, UDim2.fromOffset(20, 20), UDim2.new(0, 20, 0.5, 0))
+		button.TextXAlignment = Enum.TextXAlignment.Right
+		button.Text ..= "   "
+	end
+	if UserInputService.TouchEnabled then
+		shopButton.Text, readyButton.Text = "SHOP   ", "BEREIT   "
+
+		-- A control that reacts to a tap. `run` returns whether it should stay lit.
+		local function pad(name: string, caption: string, accent: Color3, run: () -> boolean?)
+			local frame, press = Ui.control(root, name, caption, accent)
+			place(name, frame)
+			local button = Instance.new("TextButton")
+			button.Size = UDim2.fromScale(1, 1)
+			button.BackgroundTransparency = 1
+			button.Text = ""
+			button.Parent = frame
+			local lit = false
+			button.InputBegan:Connect(function(input)
+				if input.UserInputType == Enum.UserInputType.Touch then
+					press(true)
+				end
+			end)
+			button.InputEnded:Connect(function()
+				press(lit)
+			end)
+			button.Activated:Connect(function()
+				lit = run() == true
+				press(lit)
+			end)
 		end
-		local function pad(name: string, text: string, color: Color3, run: () -> ())
-			local b = Ui.button(root, text, UDim2.new(), UDim2.new(), color, run)
-			b.BackgroundTransparency = 0.2
-			b.TextScaled = true
-			local limit = Instance.new("UITextSizeConstraint")
-			limit.MaxTextSize = 18
-			limit.Parent = b
-			round(b)
-			place(name, b)
-		end
+
 		-- The fire button does not swallow the finger, so dragging on it still turns the camera.
-		local fire = Ui.frame(root, UDim2.new(), UDim2.new(), Ui.Red, 0.2)
-		fire.Active = false
-		round(fire)
+		local fire, pressFire = Ui.control(root, "fire", "FEUER", Ui.Red)
 		place("fire", fire)
-		Ui.label(fire, "FEUER", UDim2.fromScale(1, 1), UDim2.new(), 20)
 		local finger: InputObject? = nil
 		UserInputService.InputBegan:Connect(function(input)
 			if input.UserInputType ~= Enum.UserInputType.Touch or finger or not root.Visible or shopWindow.Visible then
@@ -432,25 +446,32 @@ function Hud.start(gui: ScreenGui, remote: RemoteEvent)
 			local center = fire.AbsolutePosition + fire.AbsoluteSize / 2
 			if (Vector2.new(input.Position.X, input.Position.Y) - center).Magnitude <= fire.AbsoluteSize.X / 2 + 6 then
 				finger = input
-				fire.BackgroundTransparency = 0
+				pressFire(true)
 				Weapons.trigger(true)
 			end
 		end)
 		UserInputService.InputEnded:Connect(function(input)
 			if input == finger then
 				finger = nil
-				fire.BackgroundTransparency = 0.2
+				pressFire(false)
 				Weapons.trigger(false)
 			end
 		end)
 		local aim = false
-		pad("aim", "ZIELEN", Ui.Card, function()
+		pad("aim", "ZIELEN", Ui.Blue, function()
 			aim = not aim
 			Weapons.aim(aim)
+			return aim
 		end)
-		pad("reload", "LADEN", Ui.Blue, Weapons.reload)
-		pad("swap", "WAFFE", Ui.Card, Weapons.cycle)
-		pad("light", "LICHT", Ui.Card, flashlight)
+		pad("reload", "LADEN", Ui.Blue, function()
+			Weapons.reload()
+			return false
+		end)
+		pad("swap", "WAFFE", Ui.Blue, function()
+			Weapons.cycle()
+			return false
+		end)
+		pad("light", "LICHT", Ui.Blue, flashlight)
 	end
 
 	local function arrange()

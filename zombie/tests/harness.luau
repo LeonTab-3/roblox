@@ -140,6 +140,8 @@ for _, entry in {
 	{ "GuiButton", "MouseButton1Down" },
 	{ "GuiButton", "MouseButton1Up" },
 	{ "GuiObject", "MouseEnter" },
+	{ "GuiObject", "InputBegan" },
+	{ "GuiObject", "InputEnded" },
 	{ "GuiObject", "MouseLeave" },
 	{ "ClickDetector", "MouseClick" },
 	{ "MarketplaceService", "PromptGamePassPurchaseFinished" },

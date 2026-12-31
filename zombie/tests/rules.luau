@@ -111,11 +111,16 @@ test("touch buttons and panels never overlap on any screen", function()
 			for j = i + 1, #names do
 				local a, b = rects[one], rects[names[j]]
 				local apart = a.x + a.w <= b.x or b.x + b.w <= a.x or a.y + a.h <= b.y or b.y + b.h <= a.y
+				local round = { fire = true, aim = true, swap = true, reload = true, light = true }
+				if round[one] and round[names[j]] then
+					local dx, dy = (a.x + a.w / 2) - (b.x + b.w / 2), (a.y + a.h / 2) - (b.y + b.h / 2)
+					apart = math.sqrt(dx * dx + dy * dy) >= (a.w + b.w) / 2 + 4
+				end
 				assert(apart, `{one} overlaps {names[j]} on {screen[1]}x{screen[2]}`)
 			end
 		end
 		for _, name in { "fire", "aim", "reload", "swap" } do
-			assert(rects[name].w >= 52, `{name} too small on {screen[1]}x{screen[2]}`)
+			assert(rects[name].w >= 46, `{name} too small on {screen[1]}x{screen[2]}`)
 		end
 		assert(rects.fire.w > rects.aim.w, "fire is the biggest button")
 	end

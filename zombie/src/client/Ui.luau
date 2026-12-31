@@ -89,6 +89,57 @@ function Ui.button(parent: Instance, text: string, size: UDim2, position: UDim2,
 	return b
 end
 
+Ui.Icons = {
+	fire = 103552903055125,
+	aim = 87293598813061,
+	reload = 111162228878885,
+	swap = 94545844159033,
+	light = 116016775976577,
+	shop = 103426860940942,
+	ready = 72177431356938,
+}
+
+function Ui.icon(parent: Instance, name: string, size: UDim2, position: UDim2): ImageLabel
+	local image = Instance.new("ImageLabel")
+	image.Name = "Icon"
+	image.BackgroundTransparency = 1
+	image.Image = "rbxassetid://" .. (Ui.Icons :: { [string]: number })[name]
+	image.ScaleType = Enum.ScaleType.Fit
+	image.AnchorPoint = Vector2.new(0.5, 0.5)
+	image.Size, image.Position = size, position
+	image.Parent = parent
+	return image
+end
+
+-- A round glass touch control with an icon and a small caption. It takes no input by
+-- itself; `press` gives it the squeeze when a finger is on it.
+function Ui.control(parent: Instance, icon: string, caption: string, accent: Color3): (Frame, (boolean) -> ())
+	local f = Instance.new("Frame")
+	f.Name = icon
+	f.BackgroundColor3 = Color3.new(1, 1, 1)
+	f.BackgroundTransparency = 0.22
+	f.BorderSizePixel = 0
+	f.Active = false
+	f.Parent = parent
+	corner(f, 999)
+	local glass = Instance.new("UIGradient")
+	glass.Rotation = 90
+	glass.Color = ColorSequence.new(accent:Lerp(Ui.Dark, 0.45), Ui.Dark)
+	glass.Parent = f
+	outline(f, accent:Lerp(Color3.new(1, 1, 1), 0.45), 0.35)
+	local picture = Ui.icon(f, icon, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.5, 0.42))
+	local text = Ui.label(f, caption, UDim2.fromScale(0.8, 0.18), UDim2.fromScale(0.1, 0.68), 12, Ui.White)
+	text.TextScaled = true
+	text.TextStrokeTransparency = 0.8
+	local squeeze = Instance.new("UIScale")
+	squeeze.Parent = f
+	return f, function(down: boolean)
+		squeeze.Scale = if down then 0.9 else 1
+		f.BackgroundTransparency = if down then 0 else 0.22
+		picture.ImageColor3 = if down then Ui.Gold else Color3.new(1, 1, 1)
+	end
+end
+
 -- A centred window with a title, a close button and a scrolling body.
 function Ui.window(parent: Instance, title: string, width: number, height: number): (Frame, ScrollingFrame)
 	local window = Ui.frame(parent, UDim2.fromOffset(width, height), UDim2.fromScale(0.5, 0.5), Ui.Dark, 0.06)

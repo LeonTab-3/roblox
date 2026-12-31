@@ -16,9 +16,12 @@ end
 function Layout.compute(width: number, height: number): { [string]: Rect }
 	local s = Layout.scale(width, height)
 	local m = 10 * s
-	local fire = rect(width - m - 112 * s, height - m - 132 * s, 92 * s, 92 * s)
-	local reload = rect(fire.x - 80 * s, fire.y + 40 * s, 66 * s, 66 * s)
-	local swap = rect(reload.x, reload.y - 78 * s, 66 * s, 66 * s)
+	-- The fire button sits under the right thumb; the others fan out around it in an arc.
+	local big, small, tiny = 96 * s, 58 * s, 46 * s
+	local cx, cy = width - m - 70 * s, height - m - 84 * s
+	local function around(dx: number, dy: number, size: number): Rect
+		return rect(cx + dx * s - size / 2, cy + dy * s - size / 2, size, size)
+	end
 	return {
 		health = rect(m, m, 190 * s, 52 * s),
 		wave = rect(width / 2 - 120 * s, m, 240 * s, 52 * s),
@@ -26,11 +29,11 @@ function Layout.compute(width: number, height: number): { [string]: Rect }
 		ammo = rect(width / 2 - 90 * s, height - m - 62 * s, 180 * s, 62 * s),
 		shop = rect(m, height * 0.28, 112 * s, 40 * s),
 		ready = rect(m, height * 0.28 + 48 * s, 112 * s, 40 * s),
-		fire = fire,
-		aim = rect(fire.x + 13 * s, fire.y - 78 * s, 66 * s, 66 * s),
-		reload = reload,
-		swap = swap,
-		light = rect(swap.x - 62 * s, swap.y + 14 * s, 50 * s, 50 * s),
+		fire = around(0, 0, big),
+		aim = around(0, -93, small),
+		swap = around(-66, -66, small),
+		reload = around(-93, 0, small),
+		light = around(-132, -48, tiny),
 	}
 end
 

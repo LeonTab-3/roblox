@@ -56,10 +56,31 @@ local function ground(character: Model)
 	humanoid.UseJumpPower = true
 	humanoid.JumpPower, humanoid.JumpHeight = 0, 0
 	humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+	-- whatever still asks for a jump is taken back at once
+	humanoid:GetPropertyChangedSignal("Jump"):Connect(function()
+		humanoid.Jump = false
+	end)
 end
 player.CharacterAdded:Connect(ground)
 if player.Character then
 	task.spawn(ground, player.Character)
+end
+
+-- Roblox's own jump button on phones and tablets stays hidden.
+local function hideJump(object: Instance)
+	if object.Name == "JumpButton" and object:IsA("GuiObject") then
+		object.Visible = false
+		object:GetPropertyChangedSignal("Visible"):Connect(function()
+			if object.Visible then
+				object.Visible = false
+			end
+		end)
+	end
+end
+local playerGui = player:WaitForChild("PlayerGui")
+playerGui.DescendantAdded:Connect(hideJump)
+for _, object in playerGui:GetDescendants() do
+	hideJump(object)
 end
 Sounds.ambience()
 
