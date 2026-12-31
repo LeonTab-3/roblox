@@ -52,7 +52,7 @@ local function beam(from: BasePart, to: Vector3, color: Color3, top: number, bot
 	cone.Attachment0, cone.Attachment1 = a, b
 	cone.Width0, cone.Width1 = top, bottom
 	cone.Color = ColorSequence.new(color)
-	cone.Transparency = NumberSequence.new(0.72, 1)
+	cone.Transparency = NumberSequence.new(0.86, 1)
 	cone.LightEmission, cone.LightInfluence = 1, 0
 	cone.FaceCamera = true
 	cone.Segments = 8
@@ -96,9 +96,9 @@ local function lamp(x: number, z: number, color: Color3, shadows: boolean?)
 		bulb.Transparency = 0
 	end)
 	local glow = Instance.new("PointLight")
-	glow.Color, glow.Range, glow.Brightness = color, 60, 4.5
+	glow.Color, glow.Range, glow.Brightness = color, 52, 2.8
 	glow.Shadows = shadows == true
-	glow:SetAttribute("Flicker", 4.5)
+	glow:SetAttribute("Flicker", 2.8)
 	glow.Parent = bulb
 	beam(bulb, Vector3.new(x, 0.2, z), color, 2, 22)
 	particles(bulb, SPARK, WARM, 4, 2.5, 2, 0.25, 0.2)
@@ -117,7 +117,7 @@ local function fireBarrel(at: Vector3)
 	local fire = Instance.new("Fire")
 	fire.Size, fire.Heat = 6, 10
 	fire.Parent = barrel
-	light(barrel, Color3.fromRGB(255, 136, 44), 34, 3.5)
+	light(barrel, Color3.fromRGB(255, 136, 44), 26, 2)
 	local sparks = particles(barrel, SPARK, Color3.fromRGB(255, 160, 60), 14, 2.2, 7, 0.35, 0)
 	sparks.EmissionDirection = Enum.NormalId.Top
 	sparks.SpreadAngle = Vector2.new(20, 20)
@@ -179,9 +179,9 @@ local function ground(half: number)
 	local floor = part(Vector3.new(half * 2, 1, half * 2), CFrame.new(0, -0.5, 0), ASPHALT, Enum.Material.SmoothPlastic)
 	floor.Name = "Floor"
 	floor.Material, floor.MaterialVariant = Enum.Material.Asphalt, "WetAsphalt"
-	floor.Color = Color3.fromRGB(200, 208, 230)
+	floor.Color = Color3.fromRGB(122, 128, 146)
 	floor.Transparency = 0.22
-	floor.Reflectance = 0.08
+	floor.Reflectance = 0.02
 	part(Vector3.new(half * 2 + 60, 1, half * 2 + 60), CFrame.new(0, -45, 0), Color3.fromRGB(6, 7, 10), Enum.Material.SmoothPlastic).CanCollide = false
 end
 
@@ -248,7 +248,7 @@ function Map.arena()
 	for i, box in Config.Obstacles do
 		if box.h >= 11 then
 			local color = CONTAINERS[i % #CONTAINERS + 1]
-			mirrored(Vector3.new(box.w, box.h, box.d), CFrame.new(box.x, box.h / 2, box.z), color, Enum.Material.CorrodedMetal)
+			mirrored(Vector3.new(box.w, box.h, box.d), CFrame.new(box.x, box.h / 2, box.z), color, Enum.Material.Metal)
 			local along = box.w > box.d
 			for r = -3, 3 do
 				local at = if along then Vector3.new(r * box.w / 8, box.h / 2, box.d / 2 + 0.1) else Vector3.new(box.w / 2 + 0.1, box.h / 2, r * box.d / 8)
@@ -258,7 +258,7 @@ function Map.arena()
 				end
 			end
 		else
-			mirrored(Vector3.new(box.w, box.h, box.d), CFrame.new(box.x, box.h / 2, box.z), if box.h > 4 then RUST else CONCRETE, if box.h > 4 then Enum.Material.CorrodedMetal else Enum.Material.Concrete)
+			mirrored(Vector3.new(box.w, box.h, box.d), CFrame.new(box.x, box.h / 2, box.z), if box.h > 4 then RUST else CONCRETE, if box.h > 4 then Enum.Material.Metal else Enum.Material.Concrete)
 		end
 	end
 	for _, x in { -82, 82 } do
@@ -267,8 +267,8 @@ function Map.arena()
 		end
 	end
 	lamp(0, -30, Color3.fromRGB(255, 176, 90))
-	lamp(-28, 16, Color3.fromRGB(90, 220, 255))
-	lamp(28, 16, Color3.fromRGB(255, 80, 120))
+	lamp(-28, 16, Color3.fromRGB(205, 222, 255))
+	lamp(28, 16, Color3.fromRGB(255, 205, 150))
 	for _, at in { Vector3.new(-24, 0, -54), Vector3.new(60, 0, 20), Vector3.new(-66, 0, -66), Vector3.new(30, 0, 74) } do
 		fireBarrel(at)
 	end
@@ -403,7 +403,7 @@ function Map.lobby(): ({ TextLabel }, TextLabel)
 			local angle = segment / 24 * 2 * math.pi
 			local offset = CFrame.Angles(0, 0, angle) * CFrame.new(0, 8.4, 0)
 			local lit = segment % 3 == 0
-			local piece = part(Vector3.new(2.3, if lit then 0.7 else 1.3, if lit then 1.5 else 1.1), middle * offset, if lit then color else Color3.fromRGB(34, 36, 44), if lit then Enum.Material.Neon else Enum.Material.Metal)
+			local piece = part(Vector3.new(2.3, if lit then 0.7 else 1.3, if lit then 1.5 else 1.1), middle * offset, if lit then color:Lerp(Color3.new(), 0.3) else Color3.fromRGB(34, 36, 44), if lit then Enum.Material.Neon else Enum.Material.Metal)
 			piece.CanCollide = false
 			piece:SetAttribute("Spin", middle.Position)
 		end

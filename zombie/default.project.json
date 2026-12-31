@@ -22,7 +22,7 @@
         "EnvironmentDiffuseScale": 1,
         "EnvironmentSpecularScale": 1,
         "GlobalShadows": true,
-        "ExposureCompensation": 0.15
+        "ExposureCompensation": 0
       },
       "Atmosphere": {
         "$className": "Atmosphere",
@@ -30,7 +30,7 @@
       },
       "Sky": { "$className": "Sky", "$properties": { "StarCount": 3000, "MoonAngularSize": 16 } },
       "Rays": { "$className": "SunRaysEffect", "$properties": { "Intensity": 0.06, "Spread": 0.6 } },
-      "Bloom": { "$className": "BloomEffect", "$properties": { "Intensity": 1.1, "Size": 34, "Threshold": 1 } },
+      "Bloom": { "$className": "BloomEffect", "$properties": { "Intensity": 0.55, "Size": 24, "Threshold": 1.4 } },
       "Mood": {
         "$className": "ColorCorrectionEffect",
         "$properties": { "Saturation": 0.08, "Contrast": 0.1, "Brightness": 0, "TintColor": [0.93, 0.96, 1] }

@@ -65,6 +65,34 @@ function Ui.label(parent: Instance, text: string, size: UDim2, position: UDim2, 
 	return l
 end
 
+-- Calls `run` on a click or a tap. Roblox's own click events only answer the first finger,
+-- so on touch screens every finger is followed by hand: a button works while you walk.
+function Ui.tap(b: GuiButton, run: () -> ())
+	b.Activated:Connect(function(input: InputObject?)
+		if not input or input.UserInputType ~= Enum.UserInputType.Touch then
+			run()
+		end
+	end)
+	b.InputBegan:Connect(function(input)
+		if input.UserInputType ~= Enum.UserInputType.Touch then
+			return
+		end
+		local from = input.Position
+		local connection: RBXScriptConnection
+		connection = input:GetPropertyChangedSignal("UserInputState"):Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				connection:Disconnect()
+				-- a finger that wandered was scrolling or looking around, not tapping
+				if (input.Position - from).Magnitude < 24 then
+					run()
+				end
+			elseif input.UserInputState == Enum.UserInputState.Cancel then
+				connection:Disconnect()
+			end
+		end)
+	end)
+end
+
 function Ui.button(parent: Instance, text: string, size: UDim2, position: UDim2, color: Color3, run: () -> ()): TextButton
 	local b = Instance.new("TextButton")
 	b.Size, b.Position = size, position
@@ -98,7 +126,7 @@ function Ui.button(parent: Instance, text: string, size: UDim2, position: UDim2,
 	b.MouseLeave:Connect(function()
 		to(1)
 	end)
-	b.Activated:Connect(function()
+	Ui.tap(b, function()
 		give.Scale = 0.92
 		to(1)
 		Sounds.play("click")
@@ -118,6 +146,10 @@ Ui.Icons = {
 	gift = 101381709995745,
 	pass = 119405908575230,
 	friends = 86210318992447,
+	frost = 89949782805645,
+	heal = 119374489910477,
+	strike = 115105950119357,
+	tag = 90837523940003,
 }
 
 function Ui.icon(parent: Instance, name: string, size: UDim2, position: UDim2): ImageLabel
@@ -161,6 +193,23 @@ function Ui.control(parent: Instance, icon: string, caption: string, accent: Col
 	end
 end
 
+-- A dark pill with an icon on the left, a rim in its accent colour and a centred caption.
+function Ui.pill(parent: Instance, icon: string, text: string, size: UDim2, position: UDim2, accent: Color3, run: () -> ()): (TextButton, TextLabel)
+	local b = Ui.button(parent, "", size, position, accent:Lerp(Ui.Dark, 0.62), run)
+	local round = b:FindFirstChildOfClass("UICorner")
+	if round then
+		round.CornerRadius = UDim.new(0.5, 0)
+	end
+	local rim = b:FindFirstChildOfClass("UIStroke")
+	if rim then
+		rim.Color, rim.Thickness, rim.Transparency = accent, 1.5, 0.15
+	end
+	Ui.icon(b, icon, UDim2.fromScale(0.2, 0.56), UDim2.fromScale(0.17, 0.5))
+	local caption = Ui.label(b, text, UDim2.fromScale(0.64, 0.5), UDim2.fromScale(0.29, 0.25), 14)
+	caption.TextScaled = true
+	return b, caption
+end
+
 -- A centred window with a title, a close button and a scrolling body.
 function Ui.window(parent: Instance, title: string, width: number, height: number): (Frame, ScrollingFrame)
 	local window = Ui.frame(parent, UDim2.fromOffset(width, height), UDim2.fromScale(0.5, 0.5), Ui.Dark, 0.06)
@@ -174,7 +223,7 @@ function Ui.window(parent: Instance, title: string, width: number, height: numbe
 	if camera then
 		local view = camera.ViewportSize
 		if view.X > 0 then
-			scale.Scale = math.min(1, (view.X - 20) / width, (view.Y - 20) / height)
+			scale.Scale = math.min(1.35, (view.X - 20) / width, (view.Y - 20) / height)
 		end
 	end
 	local glass = Instance.new("UIGradient")

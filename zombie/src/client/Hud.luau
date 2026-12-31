@@ -29,6 +29,7 @@ local hitMark: TextLabel
 local vignette: Frame
 local shopWindow: Frame, shopBody: ScrollingFrame
 local shopButton: TextButton, readyButton: TextButton, reviveButton: TextButton
+local skipLabel: TextLabel
 local perkPanel: Frame
 local overPanel: Frame
 local overText: TextLabel
@@ -41,7 +42,7 @@ local autoSkip = false
 local lastPhase = ""
 local trackText: TextLabel
 local dots: { TextLabel } = {}
-local gearButtons: { [string]: { button: TextButton, label: TextLabel, ready: number } } = {}
+local gearButtons: { [string]: { frame: Frame, wait: TextLabel, ready: number } } = {}
 local downPanel: Frame, downTime: TextLabel, giveFill: Frame
 local giveSince: number? = nil
 local loadingPanel: Frame, loadingFill: Frame
@@ -226,7 +227,7 @@ function Hud.wave(info: any)
 		subText.Text = info.left .. " Zombies" .. (if event then "  ·  " .. event else "")
 	end
 	readyButton.Visible = info.phase == "intermission"
-	readyButton.Text = string.format("SKIP %d/%d   ", info.votes or 0, info.voters or 1)
+	skipLabel.Text = string.format("SKIP  %d/%d", info.votes or 0, info.voters or 1)
 	track(info.wave)
 	if info.phase == "intermission" and lastPhase ~= "intermission" and autoSkip then
 		action:FireServer("ready")
@@ -356,11 +357,11 @@ function Hud.start(gui: ScreenGui, remote: RemoteEvent)
 
 	local healthPanel = Ui.panel(root, UDim2.new(), UDim2.new())
 	place("health", healthPanel)
-	healthText = Ui.label(healthPanel, "", UDim2.fromScale(0.92, 0.44), UDim2.fromScale(0.05, 0.04), 16)
-	healthText.TextXAlignment = Enum.TextXAlignment.Left
+	health = Ui.bar(healthPanel, UDim2.fromScale(0.92, 0.6), UDim2.fromScale(0.04, 0.12), Ui.Red)
+	armor = Ui.bar(healthPanel, UDim2.fromScale(0.92, 0.12), UDim2.fromScale(0.04, 0.8), Ui.Blue)
+	healthText = Ui.label(healthPanel, "", UDim2.fromScale(0.88, 0.5), UDim2.fromScale(0.06, 0.17), 16)
 	healthText.TextScaled = true
-	health = Ui.bar(healthPanel, UDim2.fromScale(0.9, 0.24), UDim2.fromScale(0.05, 0.52), Ui.Red)
-	armor = Ui.bar(healthPanel, UDim2.fromScale(0.9, 0.1), UDim2.fromScale(0.05, 0.82), Ui.Blue)
+	healthText.ZIndex = 3
 
 	local ammoPanel = Ui.panel(root, UDim2.new(), UDim2.new())
 	place("ammo", ammoPanel)
@@ -403,34 +404,48 @@ function Hud.start(gui: ScreenGui, remote: RemoteEvent)
 			show(tab)
 		end
 	end
-	shopButton = Ui.button(root, "SHOP [B]", UDim2.new(), UDim2.new(), Color3.fromRGB(176, 118, 36), toggleShop)
+	shopButton = Ui.pill(root, "shop", "SHOP", UDim2.new(), UDim2.new(), Color3.fromRGB(255, 176, 50), toggleShop)
 	place("shop", shopButton)
-	readyButton = Ui.button(root, "SKIP [V]", UDim2.new(), UDim2.new(), Color3.fromRGB(232, 140, 40), function()
+	readyButton, skipLabel = Ui.pill(root, "ready", "SKIP", UDim2.new(), UDim2.new(), Color3.fromRGB(90, 224, 130), function()
 		action:FireServer("ready")
 	end)
 	place("skip", readyButton)
-	local autoButton: TextButton
-	autoButton = Ui.button(root, "AUTO-SKIP", UDim2.new(), UDim2.new(), Color3.fromRGB(150, 44, 52), function()
+	local autoButton: TextButton, autoLabel: TextLabel
+	autoButton, autoLabel = Ui.pill(root, "reload", "AUTO: AUS", UDim2.new(), UDim2.new(), Color3.fromRGB(235, 90, 100), function()
 		autoSkip = not autoSkip
-		autoButton.BackgroundColor3 = if autoSkip then Ui.Green else Color3.fromRGB(150, 44, 52)
+		local accent = if autoSkip then Color3.fromRGB(90, 224, 130) else Color3.fromRGB(235, 90, 100)
+		autoButton.BackgroundColor3 = accent:Lerp(Ui.Dark, 0.62)
+		local rim = autoButton:FindFirstChildOfClass("UIStroke")
+		if rim then
+			rim.Color = accent
+		end
+		autoLabel.Text = if autoSkip then "AUTO: AN" else "AUTO: AUS"
 		if autoSkip and lastPhase == "intermission" then
 			action:FireServer("ready")
 		end
 	end)
 	place("auto", autoButton)
-	local viewButton = Ui.button(root, "SICHT", UDim2.new(), UDim2.new(), Ui.Card, Weapons.toggleView)
+	local viewButton = Ui.pill(root, "aim", "SICHT", UDim2.new(), UDim2.new(), Color3.fromRGB(110, 170, 255), Weapons.toggleView)
 	place("view", viewButton)
 
 	-- abilities, paid with the money of the run
 	for i, gear in Config.Gear do
-		local button = Ui.button(root, "", UDim2.new(), UDim2.new(), gear.color:Lerp(Ui.Dark, 0.45), function()
+		local frame, press = Ui.control(root, gear.id, "$" .. gear.price, gear.color)
+		local button = Instance.new("TextButton")
+		button.Size = UDim2.fromScale(1, 1)
+		button.BackgroundTransparency = 1
+		button.Text = ""
+		button.ZIndex = 4
+		button.Parent = frame
+		Ui.tap(button, function()
+			press(true)
+			task.delay(0.12, press, false)
 			action:FireServer("gear", gear.id)
 		end)
-		local text = Ui.label(button, "", UDim2.fromScale(0.94, 0.9), UDim2.fromScale(0.03, 0.05), 12)
-		text.TextScaled = true
-		text.TextWrapped = true
-		gearButtons[gear.id] = { button = button, label = text, ready = 0 }
-		place("gear" .. i, button)
+		local wait = Ui.label(frame, "", UDim2.fromScale(1, 1), UDim2.new(), 20)
+		wait.ZIndex = 3
+		gearButtons[gear.id] = { frame = frame, wait = wait, ready = 0 }
+		place("gear" .. i, frame)
 	end
 	shopButton.Visible, readyButton.Visible = false, false
 	reviveButton = Ui.button(root, "SOFORT AUFSTEHEN", UDim2.fromOffset(220, 40), UDim2.new(0.5, -110, 0.5, 84), Ui.Gold, function()
@@ -521,14 +536,7 @@ function Hud.start(gui: ScreenGui, remote: RemoteEvent)
 	loadingFill.ZIndex = 9
 	;(loadingFill.Parent :: Frame).ZIndex = 9
 
-	for name, button in { shop = shopButton, ready = readyButton } :: { [string]: TextButton } do
-		Ui.icon(button, name, UDim2.fromOffset(20, 20), UDim2.new(0, 20, 0.5, 0))
-		button.TextXAlignment = Enum.TextXAlignment.Right
-		button.Text ..= "   "
-	end
 	if UserInputService.TouchEnabled then
-		shopButton.Text, readyButton.Text = "SHOP   ", "SKIP   "
-
 		-- A control that reacts to a tap. `run` returns whether it should stay lit.
 		local function pad(name: string, caption: string, accent: Color3, run: () -> boolean?)
 			local frame, press = Ui.control(root, name, caption, accent)
@@ -539,17 +547,12 @@ function Hud.start(gui: ScreenGui, remote: RemoteEvent)
 			button.Text = ""
 			button.Parent = frame
 			local lit = false
-			button.InputBegan:Connect(function(input)
-				if input.UserInputType == Enum.UserInputType.Touch then
-					press(true)
-				end
-			end)
-			button.InputEnded:Connect(function()
-				press(lit)
-			end)
-			button.Activated:Connect(function()
+			Ui.tap(button, function()
 				lit = run() == true
-				press(lit)
+				press(true)
+				task.delay(0.12, function()
+					press(lit)
+				end)
 			end)
 		end
 
@@ -647,9 +650,12 @@ function Hud.start(gui: ScreenGui, remote: RemoteEvent)
 		for _, gear in Config.Gear do
 			local entry = gearButtons[gear.id]
 			local wait = math.ceil(entry.ready - now)
-			entry.button.Visible = lastPhase == "wave"
-			entry.label.Text = if wait > 0 then wait .. "s" else gear.name .. "\n$" .. gear.price
-			entry.button.BackgroundTransparency = if wait > 0 or shownCash < gear.price then 0.5 else 0
+			entry.frame.Visible = lastPhase == "wave"
+			entry.wait.Text = if wait > 0 then wait .. "s" else ""
+			local symbol = entry.frame:FindFirstChild("Icon") :: ImageLabel?
+			if symbol then
+				symbol.ImageTransparency = if wait > 0 or shownCash < gear.price then 0.65 else 0
+			end
 		end
 		if giveSince then
 			local held = (now - giveSince) / GIVE_UP_SECONDS

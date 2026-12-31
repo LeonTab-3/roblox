@@ -26,8 +26,8 @@ function Layout.compute(width: number, height: number): { [string]: Rect }
 		health = rect(m, m, 190 * s, 52 * s),
 		wave = rect(width / 2 - 120 * s, m, 240 * s, 96 * s),
 		cash = rect(width - m - 130 * s, m, 130 * s, 36 * s),
-		auto = rect(width - m - 118 * s, m + 40 * s, 118 * s, 28 * s),
-		skip = rect(width - m - 118 * s, m + 72 * s, 118 * s, 28 * s),
+		auto = rect(width - m - 130 * s, m + 40 * s, 130 * s, 30 * s),
+		skip = rect(width - m - 130 * s, m + 73 * s, 130 * s, 40 * s),
 		ammo = rect(width / 2 - 90 * s, height - m - 62 * s, 180 * s, 62 * s),
 		shop = rect(m, height * 0.28, 112 * s, 40 * s),
 		view = rect(m, height * 0.28 + 48 * s, 112 * s, 36 * s),
@@ -38,7 +38,7 @@ function Layout.compute(width: number, height: number): { [string]: Rect }
 	rects.reload = around(-93, 0, small)
 	rects.light = around(-132, -48, tiny)
 	for i = 1, 3 do
-		rects["gear" .. i] = rect(width / 2 - 79 * s + (i - 1) * 54 * s, height - m - 112 * s, 50 * s, 42 * s)
+		rects["gear" .. i] = rect(width / 2 - 100 * s + (i - 1) * 69 * s, height - m - 128 * s, 62 * s, 62 * s)
 	end
 	return rects
 end
