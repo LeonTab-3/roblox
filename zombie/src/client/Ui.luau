@@ -4,17 +4,26 @@ local Sounds = require(script.Parent.Sounds)
 
 local Ui = {}
 
-Ui.Dark = Color3.fromRGB(16, 18, 24)
-Ui.Card = Color3.fromRGB(34, 38, 48)
-Ui.Red = Color3.fromRGB(226, 58, 56)
-Ui.Green = Color3.fromRGB(80, 190, 110)
-Ui.Gold = Color3.fromRGB(255, 196, 70)
-Ui.White = Color3.fromRGB(240, 242, 248)
+Ui.Dark = Color3.fromRGB(18, 21, 30)
+Ui.Card = Color3.fromRGB(40, 46, 62)
+Ui.Red = Color3.fromRGB(235, 68, 70)
+Ui.Green = Color3.fromRGB(66, 190, 118)
+Ui.Blue = Color3.fromRGB(78, 156, 255)
+Ui.Gold = Color3.fromRGB(255, 200, 72)
+Ui.Muted = Color3.fromRGB(168, 178, 202)
+Ui.White = Color3.fromRGB(242, 244, 250)
 
 local function corner(of: Instance, radius: number)
 	local c = Instance.new("UICorner")
 	c.CornerRadius = UDim.new(0, radius)
 	c.Parent = of
+end
+
+local function outline(of: GuiObject, color: Color3, transparency: number)
+	local stroke = Instance.new("UIStroke")
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Color, stroke.Transparency, stroke.Thickness = color, transparency, 1.5
+	stroke.Parent = of
 end
 
 function Ui.frame(parent: Instance, size: UDim2, position: UDim2, color: Color3?, transparency: number?): Frame
@@ -24,8 +33,21 @@ function Ui.frame(parent: Instance, size: UDim2, position: UDim2, color: Color3?
 	f.BackgroundTransparency = transparency or 0.15
 	f.BorderSizePixel = 0
 	f.Parent = parent
-	corner(f, 10)
+	corner(f, 12)
 	return f
+end
+
+-- The one panel style of the game: dark glass with a thin light edge.
+function Ui.panel(parent: Instance, size: UDim2, position: UDim2): Frame
+	local f = Ui.frame(parent, size, position, Ui.Dark, 0.2)
+	outline(f, Ui.White, 0.82)
+	return f
+end
+
+-- A bar that fills from the left; returns the fill.
+function Ui.bar(parent: Instance, size: UDim2, position: UDim2, color: Color3): Frame
+	local back = Ui.frame(parent, size, position, Color3.fromRGB(8, 10, 16), 0.3)
+	return Ui.frame(back, UDim2.fromScale(1, 1), UDim2.new(), color, 0)
 end
 
 function Ui.label(parent: Instance, text: string, size: UDim2, position: UDim2, textSize: number, color: Color3?): TextLabel
@@ -54,7 +76,12 @@ function Ui.button(parent: Instance, text: string, size: UDim2, position: UDim2,
 	b.TextColor3 = Ui.White
 	b.AutoButtonColor = true
 	b.Parent = parent
-	corner(b, 8)
+	corner(b, 10)
+	outline(b, Ui.White, 0.78)
+	local shade = Instance.new("UIGradient")
+	shade.Rotation = 90
+	shade.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(196, 196, 204))
+	shade.Parent = b
 	b.Activated:Connect(function()
 		Sounds.play("click")
 		run()
@@ -68,6 +95,7 @@ function Ui.window(parent: Instance, title: string, width: number, height: numbe
 	window.AnchorPoint = Vector2.new(0.5, 0.5)
 	window.Visible = false
 	window.ZIndex = 5
+	outline(window, Ui.White, 0.75)
 	local scale = Instance.new("UIScale")
 	scale.Parent = window
 	local camera = workspace.CurrentCamera

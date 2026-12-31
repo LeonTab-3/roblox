@@ -5,8 +5,8 @@ local Config = require(ReplicatedStorage.Shared.Config)
 
 local Map = {}
 
-local ASPHALT = Color3.fromRGB(20, 23, 29)
-local CONCRETE = Color3.fromRGB(78, 82, 90)
+local ASPHALT = Color3.fromRGB(46, 50, 62)
+local CONCRETE = Color3.fromRGB(104, 108, 118)
 local RUST = Color3.fromRGB(104, 58, 40)
 local CONTAINERS = { Color3.fromRGB(46, 84, 104), Color3.fromRGB(112, 46, 40), Color3.fromRGB(62, 86, 62), Color3.fromRGB(122, 94, 40) }
 
@@ -116,6 +116,19 @@ function Map.arena()
 	ground(half)
 	walls(half)
 	spawnPoint(0, 22)
+	-- painted lanes so the ways through the arena read at a glance
+	for _, lane in { -24, 24 } do
+		for at = -half + 8, half - 8, 12 do
+			for _, size in { Vector3.new(0.8, 0.08, 6), Vector3.new(6, 0.08, 0.8) } do
+				local along = size.Z > size.X
+				local stripe = part(size, CFrame.new(if along then lane else at, 0.05, if along then at else lane), Color3.fromRGB(214, 190, 110), Enum.Material.SmoothPlastic)
+				stripe.CanCollide, stripe.CanQuery, stripe.CastShadow = false, false, false
+			end
+		end
+	end
+	for _, at in { { -60, -12 }, { 60, -12 }, { 0, -92 }, { 0, 92 }, { -30, 68 }, { 30, -68 } } do
+		lamp(at[1], at[2], Color3.fromRGB(225, 232, 255))
+	end
 	for i, box in Config.Obstacles do
 		if box.h >= 11 then
 			local color = CONTAINERS[i % #CONTAINERS + 1]

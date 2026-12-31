@@ -33,6 +33,8 @@ local mirrorFolder: Folder
 local mirrors = 0
 local mirrorLimit = 14
 local growlIn = 2
+local weakDevice = false
+local frame = 0
 local random = Random.new()
 local now = 0
 
@@ -69,13 +71,13 @@ local function reflect(entry: Shown)
 end
 
 local function create(data): Shown
-	local rig = Rig.zombie(data.kind, data.id)
+	local rig = Rig.zombie(data.kind, data.id, not weakDevice)
 	rig.model:SetAttribute("ZombieId", data.id)
 	local mutation = Config.Mutations[data.mutation]
 	if mutation then
 		local glow = Instance.new("Highlight")
 		glow.FillColor, glow.OutlineColor = mutation.color, mutation.color
-		glow.FillTransparency, glow.OutlineTransparency = 0.72, 0.2
+		glow.FillTransparency, glow.OutlineTransparency = 0.75, 0.15
 		glow.DepthMode = Enum.HighlightDepthMode.Occluded
 		-- Roblox shows only a few highlights at once, so tint the eyes too.
 		if data.id % 3 == 0 or data.mutation == 4 then
@@ -131,6 +133,9 @@ function ZombieView.kill(id: number)
 	local entry = shown[id]
 	if entry and entry.dying == 0 then
 		entry.dying = 0.001
+		local at = Vector3.new(entry.x, 3, entry.z)
+		Sounds.at("death", at)
+		Sounds.at("thud", at)
 		for _, p in entry.rig.model:GetChildren() do
 			if p:IsA("BasePart") then
 				p.CanQuery = false
@@ -161,6 +166,7 @@ function ZombieView.hit(origin: Vector3, direction: Vector3, range: number): (nu
 end
 
 function ZombieView.start(weak: boolean)
+	weakDevice = weak
 	mirrorLimit = if weak then 0 else 14
 	folder = Instance.new("Folder")
 	folder.Name = "Zombies"
@@ -171,6 +177,9 @@ function ZombieView.start(weak: boolean)
 	RunService.RenderStepped:Connect(function(dt)
 		now += dt
 		local camera = workspace.CurrentCamera
+		local eye = if camera then camera.CFrame.Position else Vector3.zero
+		local parts: { BasePart }, targets: { CFrame } = {}, {}
+		frame += 1
 		for id, entry in shown do
 			if entry.dying > 0 then
 				-- fall backwards, then sink into the ground
@@ -195,18 +204,33 @@ function ZombieView.start(weak: boolean)
 			local turn = (entry.aim - entry.heading + math.pi) % (2 * math.pi) - math.pi
 			entry.heading += turn * k
 			entry.clock += dt * (0.3 + math.min(2, math.sqrt(dx * dx + dz * dz) * 2))
-			Rig.pose(entry.rig, CFrame.new(entry.x, 0, entry.z) * CFrame.Angles(0, entry.heading, 0), if entry.attacking then now else entry.clock, if entry.attacking then "attack" else "walk")
-			reflect(entry)
+			-- On weak devices far zombies only move every third frame.
+			if weakDevice and (entry.x - eye.X) ^ 2 + (entry.z - eye.Z) ^ 2 > 60 ^ 2 and (frame + id) % 3 ~= 0 then
+				continue
+			end
+			Rig.pose(entry.rig, CFrame.new(entry.x, 0, entry.z) * CFrame.Angles(0, entry.heading, 0), if entry.attacking then now else entry.clock, if entry.attacking then "attack" else "walk", parts, targets)
 		end
+		if #parts > 0 then
+			workspace:BulkMoveTo(parts, targets, Enum.BulkMoveMode.FireCFrameChanged)
+			for _, entry in shown do
+				if entry.dying == 0 then
+					reflect(entry)
+				end
+			end
+		end
+		-- One zombie at a time groans, from where it stands.
 		growlIn -= dt
 		if growlIn <= 0 and camera then
-			growlIn = random:NextNumber(1, 3)
-			local nearest = math.huge
+			growlIn = random:NextNumber(2.2, 4.5)
+			local close: { Shown } = {}
 			for _, entry in shown do
-				nearest = math.min(nearest, (Vector3.new(entry.x, 3, entry.z) - camera.CFrame.Position).Magnitude)
+				if entry.dying == 0 and (entry.x - eye.X) ^ 2 + (entry.z - eye.Z) ^ 2 < 75 ^ 2 then
+					table.insert(close, entry)
+				end
 			end
-			if nearest < 70 then
-				Sounds.play("growl", math.clamp(1 - nearest / 80, 0.15, 1))
+			if #close > 0 then
+				local who = close[math.floor(random:NextNumber(0, #close)) + 1] or close[1]
+				Sounds.at("groan", Vector3.new(who.x, 4, who.z))
 			end
 		end
 	end)

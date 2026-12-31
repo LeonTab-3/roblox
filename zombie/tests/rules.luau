@@ -93,4 +93,55 @@ test("a damaged or old save is repaired", function()
 	equal(record.premium, false, "pass of an old season")
 end)
 
+local Layout = context.require(shared.Layout)
+
+-- Common phones and tablets in landscape, in points.
+local SCREENS = { { 568, 320 }, { 667, 375 }, { 736, 414 }, { 844, 390 }, { 932, 430 }, { 1024, 768 }, { 1180, 820 }, { 1366, 1024 } }
+
+test("touch buttons and panels never overlap on any screen", function()
+	for _, screen in SCREENS do
+		local width, height = screen[1], screen[2] - 36 -- the Roblox top bar
+		local rects = Layout.compute(width, height)
+		local names = {}
+		for name, r in rects do
+			table.insert(names, name)
+			assert(r.x >= 0 and r.y >= 0 and r.x + r.w <= width and r.y + r.h <= height, `{name} leaves a {screen[1]}x{screen[2]} screen`)
+		end
+		for i, one in names do
+			for j = i + 1, #names do
+				local a, b = rects[one], rects[names[j]]
+				local apart = a.x + a.w <= b.x or b.x + b.w <= a.x or a.y + a.h <= b.y or b.y + b.h <= a.y
+				assert(apart, `{one} overlaps {names[j]} on {screen[1]}x{screen[2]}`)
+			end
+		end
+		for _, name in { "fire", "aim", "reload", "swap" } do
+			assert(rects[name].w >= 52, `{name} too small on {screen[1]}x{screen[2]}`)
+		end
+		assert(rects.fire.w > rects.aim.w, "fire is the biggest button")
+	end
+end)
+
+test("upgrades make a gun better, up to a limit", function()
+	local plain = Rules.stats("rifle", {}, {})
+	local best = Rules.stats("rifle", { damage = 5, mag = 5, reload = 5, rate = 5 }, {})
+	assert(best.damage > plain.damage and best.mag > plain.mag, "damage and magazine")
+	assert(best.reload < plain.reload and best.reload > 0.5, "reload")
+	assert(best.rate > plain.rate, "fire rate")
+	assert(Rules.upgradePrice("rifle", "damage", 1) > Rules.upgradePrice("rifle", "damage", 0), "price grows")
+	equal(Rules.upgradePrice("rifle", "damage", Config.UpgradeLevels), nil, "maximum")
+	equal(Rules.upgradePrice("rifle", "luck", 0), nil, "unknown stat")
+	equal(#Config.Weapons, 8, "weapons")
+end)
+
+test("every zombie drops coins worth about its value", function()
+	for _, kind in Config.Zombies do
+		local value = Rules.drop(kind.id, half)
+		assert(value >= kind.cash * 0.7 and value <= kind.cash * 1.35, kind.id)
+	end
+	local low = Rules.drop("walker", function()
+		return 0
+	end)
+	assert(low > Rules.drop("walker", half), "jackpot")
+end)
+
 process.exit(if Harness.finish() then 0 else 1)

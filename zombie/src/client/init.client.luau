@@ -6,6 +6,7 @@ local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Coins = require(script.Coins)
 local Hud = require(script.Hud)
 local Menus = require(script.Menus)
 local Sounds = require(script.Sounds)
@@ -44,6 +45,22 @@ Menus.start(gui, action)
 Weapons.start(action)
 ZombieView.start(weak)
 Weather.start(weak)
+Coins.start()
+
+-- Nobody jumps: no key, no gamepad button, no touch button.
+game:GetService("ContextActionService"):BindActionAtPriority("nojump", function()
+	return Enum.ContextActionResult.Sink
+end, false, 3000, Enum.KeyCode.Space, Enum.KeyCode.ButtonA)
+local function ground(character: Model)
+	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
+	humanoid.UseJumpPower = true
+	humanoid.JumpPower, humanoid.JumpHeight = 0, 0
+	humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+end
+player.CharacterAdded:Connect(ground)
+if player.Character then
+	task.spawn(ground, player.Character)
+end
 Sounds.ambience()
 
 local marks: { [string]: Part } = {}
@@ -110,7 +127,7 @@ local function effect(data: any)
 		Sounds.play("roar")
 		task.delay(1.6, unmark, "warn")
 	elseif data.name == "scream" then
-		Sounds.play("roar", 0.7)
+		Sounds.play("roar", 0.6)
 	elseif data.name == "spit" then
 		burst(at + Vector3.new(0, 2, 0), data.radius, Color3.fromRGB(130, 255, 60), 0.3)
 	elseif data.name == "supply" then
@@ -136,6 +153,11 @@ local handlers: { [string]: (any) -> () } = {
 	hit = function()
 		Hud.hit()
 	end,
+	coin = Coins.add,
+	coinGone = Coins.take,
+	gain = function(data)
+		Hud.gain(data.amount)
+	end,
 	hurt = function()
 		Hud.hurt()
 	end,
@@ -144,6 +166,9 @@ local handlers: { [string]: (any) -> () } = {
 	end,
 	dead = function(data)
 		ZombieView.kill(data.id)
+		if data.head then
+			Sounds.at("squish", Vector3.new(data.x, 4, data.z))
+		end
 	end,
 	boss = function(data)
 		Hud.boss(data.health)
@@ -185,6 +210,7 @@ local handlers: { [string]: (any) -> () } = {
 	end,
 	reset = function()
 		ZombieView.clear()
+		Coins.clear()
 		for key in table.clone(marks) do
 			unmark(key)
 		end

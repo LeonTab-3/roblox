@@ -104,6 +104,7 @@ local ENGINE_DEFAULTS = {
 	ScreenGui = { AbsoluteSize = roblox.Vector2.new(1280, 664), Enabled = true },
 	ViewportFrame = { AbsoluteSize = roblox.Vector2.new(60, 60), AbsolutePosition = roblox.Vector2.new(10, 10) },
 	Sound = { Playing = false },
+	Frame = { AbsoluteSize = roblox.Vector2.new(844, 390), AbsolutePosition = roblox.Vector2.new(0, 0) },
 }
 local FakeInstance = {
 	new = function(className)
@@ -180,6 +181,9 @@ roblox.implementMethod("Instance", "WaitForChild", function(instance, name)
 		error(`WaitForChild("{name}") would hang on {instance:GetFullName()}`)
 	end
 	return child
+end)
+roblox.implementMethod("Instance", "GetPropertyChangedSignal", function(instance, name)
+	return Harness.signal(instance, "Changed:" .. name)
 end)
 roblox.implementMethod("Instance", "GetAttributeChangedSignal", function(instance, name)
 	return Harness.signal(instance, "Attribute:" .. name)
@@ -320,6 +324,8 @@ roblox.implementMethod("WorldRoot", "Raycast", function()
 end)
 roblox.implementMethod("StarterGui", "SetCoreGuiEnabled", function() end)
 roblox.implementMethod("ContextActionService", "BindAction", function() end)
+roblox.implementMethod("ContextActionService", "BindActionAtPriority", function() end)
+roblox.implementMethod("Humanoid", "SetStateEnabled", function() end)
 
 -- Players -------------------------------------------------------------------------------------
 

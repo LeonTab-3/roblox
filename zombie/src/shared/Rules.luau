@@ -180,16 +180,58 @@ function Rules.price(kindOfThing: string, id: string): number?
 	return nil
 end
 
-function Rules.magSize(weaponId: string, stacks: number): number
-	return math.floor(Config.WeaponById[weaponId].mag * (1 + 0.3 * stacks))
+function Rules.magSize(weaponId: string, stacks: number, level: number?): number
+	local step = Config.Upgrades[2].step
+	return math.floor(Config.WeaponById[weaponId].mag * (1 + 0.3 * stacks) * (1 + step * (level or 0)))
 end
 
-function Rules.damage(weaponId: string, head: boolean, perks: { [string]: number }): number
-	local damage = Config.WeaponById[weaponId].damage * (1 + 0.2 * (perks.damage or 0))
+function Rules.damage(weaponId: string, head: boolean, perks: { [string]: number }, level: number?): number
+	local step = Config.Upgrades[1].step
+	local damage = Config.WeaponById[weaponId].damage * (1 + 0.2 * (perks.damage or 0)) * (1 + step * (level or 0))
 	if head then
 		damage *= 2.2 + 0.4 * (perks.head or 0)
 	end
 	return damage
+end
+
+export type Stats = { damage: number, mag: number, reload: number, rate: number }
+
+-- What a gun can do with its upgrade levels and the perks of its owner.
+function Rules.stats(weaponId: string, levels: { [string]: number }?, perks: { [string]: number }): Stats
+	local w = Config.WeaponById[weaponId]
+	local own: { [string]: number } = levels or {}
+	return {
+		damage = Rules.damage(weaponId, false, perks, own.damage),
+		mag = Rules.magSize(weaponId, perks.mag or 0, own.mag),
+		reload = w.reload * (1 - Config.Upgrades[3].step * (own.reload or 0)) / (1 + 0.25 * (perks.reload or 0)),
+		rate = w.rate * (1 + Config.Upgrades[4].step * (own.rate or 0)),
+	}
+end
+
+-- Price of the next level, nil when the gun or stat is unknown or already maxed.
+function Rules.upgradePrice(weaponId: string, stat: string, level: number): number?
+	local w = Config.WeaponById[weaponId]
+	if not w or level >= Config.UpgradeLevels then
+		return nil
+	end
+	for _, upgrade in Config.Upgrades do
+		if upgrade.id == stat then
+			local base = math.max(250, w.price * 0.25)
+			return math.floor(base * (level + 1) / 10) * 10
+		end
+	end
+	return nil
+end
+
+-- How many coins one dead zombie is worth before bonuses, and whether it was a jackpot.
+function Rules.drop(kindId: string, random: () -> number): (number, boolean)
+	local low, high = Config.DropSpread[1], Config.DropSpread[2]
+	local value = Config.ZombieById[kindId].cash * (low + random() * (high - low))
+	local jackpot = random() < Config.JackpotChance
+	if jackpot then
+		value *= Config.JackpotFactor
+	end
+	return math.max(1, math.round(value)), jackpot
 end
 
 function Rules.perkChoices(owned: { [string]: number }, random: () -> number): { string }

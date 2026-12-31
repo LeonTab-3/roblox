@@ -50,7 +50,29 @@ Config.Weapons = {
 	weapon({ id = "rifle", name = "AR-4 Sturmgewehr", price = 3200, damage = 36, pellets = 1, rate = 9, mag = 30, reserve = 210, reload = 2, spread = 1.4, recoil = 1.4, auto = true, range = 260, pierce = 2, sound = 9118173988, pitch = 1.35 }),
 	weapon({ id = "lmg", name = "M249 MG", price = 7500, damage = 34, pellets = 1, rate = 12, mag = 120, reserve = 360, reload = 4.2, spread = 2.8, recoil = 1.1, auto = true, range = 240, pierce = 2, sound = 9118173988, pitch = 1.15 }),
 	weapon({ id = "sniper", name = "Kaliber .50", price = 9000, damage = 420, pellets = 1, rate = 0.8, mag = 5, reserve = 35, reload = 3, spread = 0.1, recoil = 9, auto = false, range = 400, pierce = 6, sound = 9118173988, pitch = 0.7 }),
+	weapon({ id = "magnum", name = "Magnum Revolver", price = 1200, damage = 95, pellets = 1, rate = 2.2, mag = 6, reserve = 54, reload = 2.1, spread = 0.8, recoil = 5, auto = false, range = 220, pierce = 2, sound = 9117402631, pitch = 0.75 }),
+	weapon({ id = "autoshotgun", name = "Auto-Schrotflinte", price = 6000, damage = 15, pellets = 8, rate = 3.2, mag = 12, reserve = 96, reload = 2.8, spread = 6, recoil = 3.5, auto = true, range = 90, pierce = 1, sound = 9112912106, pitch = 1.15 }),
 }
+-- Keys 1-8 and the order in the shop.
+table.sort(Config.Weapons, function(a, b)
+	return (a.price :: number) < (b.price :: number)
+end)
+
+-- Every gun can be improved during a run. `step` is the change per level.
+Config.Upgrades = {
+	{ id = "damage", name = "Schaden", step = 0.15 },
+	{ id = "mag", name = "Magazin", step = 0.2 },
+	{ id = "reload", name = "Nachladen", step = 0.09 },
+	{ id = "rate", name = "Feuerrate", step = 0.08 },
+}
+Config.UpgradeLevels = 5
+
+-- Coins a dead zombie leaves behind: kind.cash times a random factor, sometimes a jackpot.
+Config.DropSpread = { 0.7, 1.35 }
+Config.JackpotChance = 0.05
+Config.JackpotFactor = 3
+Config.CoinRange = 7
+Config.MaxCoins = 50
 Config.WeaponById = {} :: { [string]: Weapon }
 for _, w in Config.Weapons do
 	Config.WeaponById[w.id] = w

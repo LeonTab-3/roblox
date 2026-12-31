@@ -39,11 +39,17 @@ end
 
 function Weather.start(weak: boolean)
 	local sky = carrier(Vector3.new(90, 1, 90))
-	emitter(sky, if weak then 350 else 900, 0.55, 90, 0.5, 3)
+	emitter(sky, if weak then 220 else 800, 0.55, 90, 0.5, 3)
 	local floor = carrier(Vector3.new(70, 0.1, 70))
-	local splash = emitter(floor, if weak then 90 else 260, 0.25, 0.01, 0.35, -0.7)
+	local splash = emitter(floor, if weak then 50 else 220, 0.25, 0.01, 0.35, -0.7)
 	splash.EmissionDirection = Enum.NormalId.Top
 
+	-- A soft light that travels with the player, so zombies nearby are never lost in the dark.
+	local lantern = carrier(Vector3.one * 0.2)
+	local glow = Instance.new("PointLight")
+	glow.Color = Color3.fromRGB(214, 226, 255)
+	glow.Range, glow.Brightness, glow.Shadows = 34, 0.9, false
+	glow.Parent = lantern
 	local flashIn, flash = 8, 0
 	local base = Lighting.ExposureCompensation
 	RunService.RenderStepped:Connect(function(dt)
@@ -52,6 +58,7 @@ function Weather.start(weak: boolean)
 			return
 		end
 		local at = camera.CFrame.Position
+		lantern.CFrame = CFrame.new(at.X, at.Y + 3, at.Z)
 		sky.CFrame = CFrame.new(at.X, at.Y + 34, at.Z)
 		floor.CFrame = CFrame.new(at.X, 0.15, at.Z)
 		flashIn -= dt

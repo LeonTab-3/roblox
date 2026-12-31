@@ -8,6 +8,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Meta = require(ReplicatedStorage.Shared.Meta)
+local Rules = require(ReplicatedStorage.Shared.Rules)
 local Rig = require(ReplicatedStorage.Shared.Rig)
 local Sounds = require(script.Parent.Sounds)
 local ZombieView = require(script.Parent.ZombieView)
@@ -20,11 +21,13 @@ local action: RemoteEvent
 
 local state: any = nil
 local model: Model? = nil
-local parts: { { part: BasePart, offset: CFrame } } = {}
+local parts: { { part: BasePart, offset: CFrame, mag: boolean? } } = {}
 local muzzle = Vector3.zero
 local shownKey = ""
 local holding, aiming = false, false
 local cooldown, reloadUntil, kick, swap, now = 0, 0, 0, 0, 0
+local reloadTime = 1
+local reloadToken = 0
 local predicted = 0
 local enabled = false
 
@@ -96,12 +99,31 @@ function Weapons.reload()
 	end
 end
 
+-- The server started a reload: play it in three beats (magazine out, in, bolt).
 function Weapons.reloading(seconds: number)
 	reloadUntil = now + seconds
+	reloadTime = seconds
+	reloadToken += 1
+	local token = reloadToken
 	Sounds.play("reload")
-	task.delay(seconds * 0.7, function()
-		Sounds.play("reload")
+	task.delay(seconds * 0.55, function()
+		if token == reloadToken then
+			Sounds.play("reload")
+		end
 	end)
+	task.delay(seconds * 0.85, function()
+		if token == reloadToken then
+			Sounds.play("bolt")
+		end
+	end)
+end
+
+-- How far the running reload is, from 0 to 1, or nil when none runs.
+function Weapons.progress(): number?
+	if now >= reloadUntil then
+		return nil
+	end
+	return math.clamp(1 - (reloadUntil - now) / reloadTime, 0, 1)
 end
 
 local function shoot()
@@ -117,7 +139,7 @@ local function shoot()
 		return
 	end
 	predicted -= 1
-	cooldown = now + 1 / w.rate
+	cooldown = now + 1 / Rules.stats(w.id, state.upgrades and state.upgrades[w.id], state.perks or {}).rate
 	local origin = camera.CFrame.Position
 	local hits = {}
 	local spread = math.rad(w.spread * (if aiming then 0.45 else 1))
@@ -185,6 +207,7 @@ function Weapons.update(new: any)
 	if key ~= shownKey then
 		shownKey = key
 		reloadUntil = 0
+		reloadToken += 1
 		build(new.current, skin :: string)
 	end
 end
@@ -230,7 +253,7 @@ function Weapons.start(remote: RemoteEvent)
 			if state and state.weapons[w.id] then
 				action:FireServer("equip", w.id)
 			end
-		end, ({ Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four, Enum.KeyCode.Five, Enum.KeyCode.Six })[index])
+		end, ({ Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four, Enum.KeyCode.Five, Enum.KeyCode.Six, Enum.KeyCode.Seven, Enum.KeyCode.Eight })[index])
 	end
 
 	RunService.RenderStepped:Connect(function(dt)
@@ -251,11 +274,15 @@ function Weapons.start(remote: RemoteEvent)
 		local walk = if humanoid and humanoid.MoveDirection.Magnitude > 0.1 then 1 else 0.15
 		local bob = Vector3.new(math.sin(now * 8) * 0.03, math.abs(math.cos(now * 8)) * 0.03, 0) * walk
 		local hold = if aiming then Vector3.new(0, -0.55, -1.1) else Vector3.new(0.55, -0.62, -1.3)
-		local dip = if now < reloadUntil then CFrame.new(0, -0.5, 0) * CFrame.Angles(math.rad(-25), 0, math.rad(20)) else CFrame.identity
+		-- Reload animation: tip the gun, drop the magazine, push a new one in, level out.
+		local progress = Weapons.progress()
+		local tip = if progress then math.min(1, progress * 6, (1 - progress) * 6) else 0
+		local out = if progress then math.clamp(math.min((progress - 0.15) * 5, (0.7 - progress) * 5), 0, 1) else 0
+		local dip = CFrame.new(0, -0.3 * tip, 0) * CFrame.Angles(math.rad(-20) * tip, 0, math.rad(28) * tip)
 		local base = camera.CFrame * CFrame.new(hold + bob + Vector3.new(0, -swap * 2, kick * 0.22)) * CFrame.Angles(kick * 0.12, 0, 0) * dip
 		local visible = canShoot() and not (aiming and w.id == "sniper")
 		for _, entry in parts do
-			entry.part.CFrame = base * entry.offset
+			entry.part.CFrame = base * (if entry.mag then CFrame.new(0, -0.9 * out, 0) * entry.offset else entry.offset)
 			entry.part.LocalTransparencyModifier = if visible then 0 else 1
 		end
 	end)

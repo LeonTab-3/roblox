@@ -4,7 +4,7 @@ Zombie-Wellen-Shooter für Roblox: Lobby mit Squads, eigener Server pro Runde, v
 
 - 100 Wellen als Ziel, danach endlos; Boss jede 10. Welle
 - 8 Zombie-Arten, ab Welle 12 Mutationen, Power-ups
-- 6 Waffen, Turm, Sprengfalle, Perks, Wiederbeleben
+- 8 Waffen mit Upgrades, Auto-Nachladen, Münzen zum Aufsammeln, Turm, Sprengfalle, Perks, Wiederbeleben
 - Battle Pass (30 Stufen), Shop mit Hundemarken, Robux-Pakete (Premium-Pass 199 R$)
 
 `src/shared/Config.luau` enthält alle Werte.

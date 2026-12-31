@@ -26,6 +26,8 @@ export type Survivor = {
 	offer: { string }?,
 	nextShot: number,
 	reloading: number,
+	reloadToken: number,
+	upgrades: { [string]: { [string]: number } },
 	downed: number, -- seconds left to be revived, 0 when standing
 	revive: number,
 	dead: boolean,
@@ -41,6 +43,8 @@ local queue: { string } = {}
 local turrets: { { x: number, z: number, owner: Player, untilTime: number, next: number } } = {}
 local mines: { { x: number, z: number, owner: Player, id: number } } = {}
 local mineId = 0
+local coins: { { id: number, x: number, z: number, value: number, owner: Player } } = {}
+local coinId = 0
 local drops: { { id: number, x: number, z: number, kind: string, untilTime: number } } = {}
 local dropId = 0
 local boosts: { [string]: number } = {} -- power-up id -> time it runs out
@@ -80,6 +84,10 @@ local function toast(player: Player, text: string)
 	Net.send(player, "toast", { text = text })
 end
 
+local function stats(s: Survivor, id: string): Rules.Stats
+	return Rules.stats(id, s.upgrades[id], s.perks)
+end
+
 local function push(s: Survivor)
 	Net.send(s.player, "state", {
 		cash = math.floor(s.cash),
@@ -89,6 +97,7 @@ local function push(s: Survivor)
 		kills = s.kills,
 		weapons = s.weapons,
 		current = s.current,
+		upgrades = s.upgrades,
 		perks = s.perks,
 		downed = math.ceil(s.downed),
 		dead = s.dead,
@@ -114,8 +123,8 @@ local function movement(s: Survivor)
 	local h = humanoid(s.player)
 	if h then
 		h.WalkSpeed = if standing(s) then 17 * (1 + 0.12 * (s.perks.speed or 0)) else 0
-		h.JumpPower = if standing(s) then 45 else 0
 		h.UseJumpPower = true
+		h.JumpPower, h.JumpHeight = 0, 0 -- nobody jumps in this game
 		h.MaxHealth = maxHealth(s)
 		h.Health = math.clamp(s.health, 1, maxHealth(s))
 		s.player:SetAttribute("Downed", not standing(s))
@@ -124,9 +133,10 @@ end
 
 local function give(s: Survivor, id: string)
 	local w = Config.WeaponById[id]
-	s.weapons[id] = { mag = Rules.magSize(id, s.perks.mag or 0), reserve = w.reserve }
+	s.weapons[id] = { mag = stats(s, id).mag, reserve = w.reserve }
 	s.current = id
 	s.reloading = 0
+	s.reloadToken += 1
 end
 
 local function newSurvivor(player: Player): Survivor
@@ -142,6 +152,8 @@ local function newSurvivor(player: Player): Survivor
 		offer = nil,
 		nextShot = 0,
 		reloading = 0,
+		reloadToken = 0,
+		upgrades = {},
 		downed = 0,
 		revive = 0,
 		dead = false,
@@ -192,13 +204,56 @@ local function hurt(player: Player, amount: number)
 	push(s)
 end
 
-local function reward(s: Survivor, kindId: string, head: boolean)
-	local kind = Config.ZombieById[kindId]
-	local bonus = if head then 1.25 else 1
+-- Hands a coin to a survivor. Their own looting perk counts, whoever made the kill.
+local function pay(s: Survivor, value: number)
+	local gained = math.floor(value * (1 + 0.25 * (s.perks.cash or 0)))
+	s.cash += gained
+	Net.send(s.player, "gain", { amount = gained })
+	push(s)
+end
+
+local function takeCoin(index: number, s: Survivor?)
+	local coin = table.remove(coins, index) :: any
+	local taker = s or survivors[coin.owner]
+	if not taker then
+		local _, any = next(survivors)
+		taker = any
+	end
+	Net.all("coinGone", { id = coin.id, by = if taker then taker.player.UserId else 0 })
+	if taker then
+		pay(taker, coin.value)
+	end
+end
+
+local function dropCoin(zombie: Zombies.Zombie, owner: Player, head: boolean)
+	local value, jackpot = Rules.drop(zombie.kind, roll)
+	local bonus = Config.Difficulties[difficulty].cash * (if head then 1.25 else 1)
 	if (boosts.money or 0) > now then
 		bonus *= 2
 	end
-	s.cash += kind.cash * bonus * Config.Difficulties[difficulty].cash * (1 + 0.25 * (s.perks.cash or 0))
+	coinId += 1
+	local coin = { id = coinId, x = zombie.x, z = zombie.z, value = math.round(value * bonus), owner = owner }
+	table.insert(coins, coin)
+	Net.all("coin", { id = coin.id, x = coin.x, z = coin.z, value = coin.value, jackpot = jackpot })
+	if #coins > Config.MaxCoins then
+		takeCoin(1, nil) -- the oldest one flies to whoever earned it
+	end
+end
+
+local function coinCheck()
+	for index = #coins, 1, -1 do
+		local coin = coins[index]
+		for player, s in survivors do
+			local at = standing(s) and position(player)
+			if at and (at.X - coin.x) ^ 2 + (at.Z - coin.z) ^ 2 < Config.CoinRange ^ 2 then
+				takeCoin(index, s)
+				break
+			end
+		end
+	end
+end
+
+local function reward(s: Survivor)
 	s.kills += 1
 	s.health = math.min(maxHealth(s), s.health + 3 * (s.perks.vampire or 0))
 end
@@ -232,8 +287,9 @@ local function damageZombie(zombie: Zombies.Zombie, amount: number, owner: Playe
 	end
 	Zombies.remove(zombie)
 	Net.all("dead", { id = zombie.id, x = zombie.x, z = zombie.z, head = head })
-	if s then
-		reward(s, zombie.kind, head)
+	if s and owner then
+		reward(s)
+		dropCoin(zombie, owner, head)
 		push(s)
 	end
 	if owner and (zombie.kind == "boss" or roll() < Config.PowerUpChance) then
@@ -325,6 +381,40 @@ local function startIntermission(seconds: number)
 	announce()
 end
 
+local function reload(s: Survivor)
+	local ammo = s.weapons[s.current]
+	local own = stats(s, s.current)
+	if not standing(s) or now < s.reloading or ammo.mag >= own.mag or ammo.reserve == 0 then
+		return
+	end
+	local seconds = own.reload
+	s.reloading = now + seconds
+	s.reloadToken += 1
+	local token, id = s.reloadToken, s.current
+	Net.send(s.player, "reload", { seconds = seconds })
+	task.delay(seconds, function()
+		-- Switching guns cancels the reload.
+		if survivors[s.player] ~= s or s.reloadToken ~= token or s.current ~= id then
+			return
+		end
+		local take = stats(s, id).mag - ammo.mag
+		if ammo.reserve >= 0 then
+			take = math.min(take, ammo.reserve)
+			ammo.reserve -= take
+		end
+		ammo.mag += math.max(0, take)
+		s.reloading = 0
+		push(s)
+	end)
+end
+
+-- An empty magazine reloads by itself.
+local function reloadIfEmpty(s: Survivor)
+	if s.weapons[s.current].mag <= 0 then
+		reload(s)
+	end
+end
+
 local function fire(s: Survivor, data: any)
 	if not standing(s) or type(data) ~= "table" or data.weapon ~= s.current or type(data.hits) ~= "table" then
 		return
@@ -335,7 +425,7 @@ local function fire(s: Survivor, data: any)
 	if now < s.reloading or ammo.mag <= 0 or now < s.nextShot - 0.15 then
 		return
 	end
-	s.nextShot = math.max(s.nextShot, now) + 1 / w.rate
+	s.nextShot = math.max(s.nextShot, now) + 1 / stats(s, s.current).rate
 	ammo.mag -= 1
 	local from = position(s.player)
 	local direction = data.direction
@@ -367,38 +457,15 @@ local function fire(s: Survivor, data: any)
 		end
 		used += 1
 		local head = hit.head == true
-		damageZombie(zombie, Rules.damage(w.id, head, s.perks), s.player, head)
+		local own: { [string]: number } = s.upgrades[w.id] or {}
+		local level = own.damage
+		damageZombie(zombie, Rules.damage(w.id, head, s.perks, level), s.player, head)
 	end
 	if used > 0 then
 		Net.send(s.player, "hit", { count = used })
 	end
 	push(s)
-end
-
-local function reload(s: Survivor)
-	local w = Config.WeaponById[s.current]
-	local ammo = s.weapons[s.current]
-	local size = Rules.magSize(s.current, s.perks.mag or 0)
-	if not standing(s) or now < s.reloading or ammo.mag >= size or ammo.reserve == 0 then
-		return
-	end
-	local seconds = w.reload / (1 + 0.25 * (s.perks.reload or 0))
-	s.reloading = now + seconds
-	local id = s.current
-	Net.send(s.player, "reload", { seconds = seconds })
-	task.delay(seconds, function()
-		-- Switching guns cancels the reload.
-		if survivors[s.player] ~= s or s.current ~= id or s.reloading == 0 then
-			return
-		end
-		local take = size - ammo.mag
-		if ammo.reserve >= 0 then
-			take = math.min(take, ammo.reserve)
-			ammo.reserve -= take
-		end
-		ammo.mag += take
-		push(s)
-	end)
+	reloadIfEmpty(s)
 end
 
 local function buy(s: Survivor, id: any)
@@ -420,7 +487,7 @@ local function buy(s: Survivor, id: any)
 		give(s, id)
 	elseif id == "ammo" then
 		for weaponId, ammo in s.weapons do
-			ammo.mag, ammo.reserve = Rules.magSize(weaponId, s.perks.mag or 0), Config.WeaponById[weaponId].reserve
+			ammo.mag, ammo.reserve = stats(s, weaponId).mag, Config.WeaponById[weaponId].reserve
 		end
 	elseif id == "medkit" then
 		s.health = maxHealth(s)
@@ -434,6 +501,34 @@ local function buy(s: Survivor, id: any)
 		mineId += 1
 		table.insert(mines, { x = at.X, z = at.Z, owner = s.player, id = mineId })
 		Net.all("mine", { id = mineId, x = at.X, z = at.Z })
+	end
+	push(s)
+end
+
+-- One upgrade level for a gun you own, only during a break.
+local function improve(s: Survivor, data: any)
+	if type(data) ~= "table" or phase ~= "intermission" or s.dead then
+		return
+	end
+	local id, stat = data.weapon, data.stat
+	if type(id) ~= "string" or type(stat) ~= "string" or not s.weapons[id] then
+		return
+	end
+	local levels = s.upgrades[id] or {}
+	local level = levels[stat] or 0
+	local price = Rules.upgradePrice(id, stat, level)
+	if not price then
+		return
+	end
+	if s.cash < price then
+		toast(s.player, "Nicht genug Geld.")
+		return
+	end
+	s.cash -= price
+	levels[stat] = level + 1
+	s.upgrades[id] = levels
+	if stat == "mag" then
+		s.weapons[id].mag = stats(s, id).mag
 	end
 	push(s)
 end
@@ -457,8 +552,12 @@ function Match.action(player: Player, name: string, data: any)
 		reload(s)
 	elseif name == "equip" and type(data) == "string" and s.weapons[data] and data ~= s.current then
 		s.current, s.reloading = data, 0
+		s.reloadToken += 1
 		s.nextShot = now + 0.25
 		push(s)
+		reloadIfEmpty(s)
+	elseif name == "upgrade" then
+		improve(s, data)
 	elseif name == "buy" then
 		buy(s, data)
 	elseif name == "perk" and s.offer and table.find(s.offer, data) then
@@ -529,7 +628,7 @@ local function collect(kind: string, collector: Player)
 		elseif kind == "ammo" then
 			for _, s in survivors do
 				for weaponId, ammo in s.weapons do
-					ammo.mag, ammo.reserve = Rules.magSize(weaponId, s.perks.mag or 0), Config.WeaponById[weaponId].reserve
+					ammo.mag, ammo.reserve = stats(s, weaponId).mag, Config.WeaponById[weaponId].reserve
 				end
 				push(s)
 			end
@@ -610,7 +709,7 @@ end
 
 local function reset()
 	Zombies.clear()
-	queue, turrets, mines, drops, boosts = {}, {}, {}, {}, {}
+	queue, turrets, mines, drops, boosts, coins = {}, {}, {}, {}, {}, {}
 	wave = 0
 	Net.all("reset", true)
 	for player in survivors do
@@ -633,6 +732,7 @@ function Match.step(dt: number)
 		return
 	end
 	if phase == "intermission" then
+		coinCheck()
 		local before = math.ceil(clock)
 		clock -= dt
 		if clock <= 0 then
@@ -644,6 +744,7 @@ function Match.step(dt: number)
 	end
 
 	downedPlayers(dt)
+	coinCheck()
 	if next(survivors) and not anyoneStanding() then
 		phase, clock = "over", 20
 		finish(false)
@@ -695,6 +796,9 @@ function Match.step(dt: number)
 		if wave == Config.Goal then
 			finish(true)
 			Net.all("toast", { text = "GESCHAFFT! " .. Config.Goal .. " Wellen überlebt. Ab jetzt endlos." })
+		end
+		for index = #coins, 1, -1 do
+			takeCoin(index, nil)
 		end
 		startIntermission(Config.Intermission)
 	end

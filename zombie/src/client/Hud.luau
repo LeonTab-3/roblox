@@ -5,6 +5,8 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Layout = require(ReplicatedStorage.Shared.Layout)
+local Rules = require(ReplicatedStorage.Shared.Rules)
 local Sounds = require(script.Parent.Sounds)
 local Ui = require(script.Parent.Ui)
 local Weapons = require(script.Parent.Weapons)
@@ -15,6 +17,12 @@ local action: RemoteEvent
 local root: Frame
 local health: Frame, armor: Frame
 local healthText: TextLabel, ammoText: TextLabel, cashText: TextLabel
+local gunText: TextLabel, reserveText: TextLabel
+local reloadBox: Frame, reloadFill: Frame
+local popups: Frame
+local shownCash, targetCash, pendingGain = 0, 0, 0
+local tab = "weapons"
+local chosen = ""
 local waveText: TextLabel, subText: TextLabel, toastText: TextLabel, powerText: TextLabel, downText: TextLabel
 local bossBar: Frame, bossFill: Frame
 local hitMark: TextLabel
@@ -28,22 +36,11 @@ local state: any = nil
 local toastUntil, hitUntil, hurtAlpha, now = 0, 0, 0, 0
 local powers: { [string]: number } = {}
 local drawnShop = ""
+local drawShop: () -> ()
 
-local function drawShop()
-	if not state then
-		return
-	end
-	local owned = {}
-	for id in state.weapons do
-		table.insert(owned, id)
-	end
-	table.sort(owned)
-	local key = state.cash .. table.concat(owned)
-	if key == drawnShop then
-		return
-	end
-	drawnShop = key
-	Ui.clear(shopBody)
+local STAT_TEXT: { [string]: string } = { damage = "%d Schaden", mag = "%d Schuss", reload = "%.1f s", rate = "%.1f /s" }
+
+local function weaponPage()
 	local n = 0
 	for _, w in Config.Weapons do
 		if w.price > 0 then
@@ -57,11 +54,80 @@ local function drawShop()
 			end)
 		end
 	end
-	for _, supply in Config.Supplies do
-		n += 1
+end
+
+local function supplyPage()
+	for n, supply in Config.Supplies do
 		Ui.row(shopBody, n, supply.name, "Verbrauch", "$" .. supply.price, if state.cash >= supply.price then Ui.Green else Ui.Red, function()
 			action:FireServer("buy", supply.id)
 		end)
+	end
+end
+
+local function upgradePage()
+	if not state.weapons[chosen] then
+		chosen = state.current
+	end
+	local strip = Ui.frame(shopBody, UDim2.new(1, -8, 0, 40), UDim2.new(), Ui.Dark, 1)
+	local owned = {}
+	for _, w in Config.Weapons do
+		if state.weapons[w.id] then
+			table.insert(owned, w)
+		end
+	end
+	for i, w in owned do
+		Ui.button(strip, w.name, UDim2.new(1 / #owned, -4, 1, 0), UDim2.fromScale((i - 1) / #owned, 0), if w.id == chosen then Ui.Blue else Ui.Card, function()
+			chosen = w.id
+			drawnShop = ""
+			drawShop()
+		end).TextScaled = #owned > 3
+	end
+	local levels = state.upgrades[chosen] or {}
+	local own = Rules.stats(chosen, levels, state.perks) :: any
+	for n, upgrade in Config.Upgrades do
+		local level = levels[upgrade.id] or 0
+		local price = Rules.upgradePrice(chosen, upgrade.id, level)
+		local pips = string.rep("■", level) .. string.rep("□", Config.UpgradeLevels - level)
+		local text = string.format(STAT_TEXT[upgrade.id], own[upgrade.id])
+		if price then
+			local better = table.clone(levels)
+			better[upgrade.id] = level + 1
+			text ..= "  →  " .. string.format(STAT_TEXT[upgrade.id], (Rules.stats(chosen, better, state.perks) :: any)[upgrade.id])
+		end
+		local row = Ui.row(shopBody, n + 1, upgrade.name .. "  " .. pips, text, if price then "$" .. price else "MAX", if not price then Ui.Card elseif state.cash >= price then Ui.Green else Ui.Red, function()
+			if price then
+				action:FireServer("upgrade", { weapon = chosen, stat = upgrade.id })
+			end
+		end)
+		row.Position = UDim2.fromOffset(0, 48 + (n - 1) * 60)
+	end
+end
+
+function drawShop()
+	if not state or not shopWindow.Visible then
+		return
+	end
+	local parts = { tab, chosen, state.current, tostring(state.cash) }
+	for _, w in Config.Weapons do
+		if state.weapons[w.id] then
+			table.insert(parts, w.id)
+			for _, upgrade in Config.Upgrades do
+				table.insert(parts, tostring((state.upgrades[w.id] or {})[upgrade.id] or 0))
+			end
+		end
+	end
+	local key = table.concat(parts, "/")
+	if key == drawnShop then
+		return
+	end
+	drawnShop = key
+	Ui.clear(shopBody)
+	if tab == "weapons" then
+		weaponPage()
+	elseif tab == "upgrades" then
+		upgradePage()
+	else
+		supplyPage()
 	end
 end
 
@@ -69,14 +135,41 @@ function Hud.state(new: any)
 	state = new
 	health.Size = UDim2.fromScale(math.clamp(new.health / new.maxHealth, 0, 1), 1)
 	armor.Size = UDim2.fromScale(math.clamp(new.armor / 100, 0, 1), 1)
-	healthText.Text = string.format("%d HP%s", new.health, if new.armor > 0 then "  +" .. new.armor else "")
+	healthText.Text = string.format("♥ %d%s", new.health, if new.armor > 0 then "   🛡 " .. new.armor else "")
 	local ammo = new.weapons[new.current]
-	local w = Config.WeaponById[new.current]
-	ammoText.Text = string.format("%s\n%d / %s", w.name, ammo.mag, if ammo.reserve < 0 then "∞" else tostring(ammo.reserve))
-	cashText.Text = string.format("$%d\n%d Kills", new.cash, new.kills)
+	gunText.Text = Config.WeaponById[new.current].name
+	ammoText.Text = tostring(ammo.mag)
+	ammoText.TextColor3 = if ammo.mag == 0 then Ui.Red else Ui.White
+	reserveText.Text = "/ " .. (if ammo.reserve < 0 then "∞" else tostring(ammo.reserve))
+	targetCash = new.cash
+	if new.cash < shownCash then
+		shownCash = new.cash -- spending shows at once, earning counts up
+	end
 	downText.Text = if new.dead then "DU BIST TOT\nNächste Pause bist du wieder dabei" elseif new.downed > 0 then "AM BODEN  " .. new.downed .. "s\nWarte auf Hilfe" else ""
 	reviveButton.Visible = new.dead or new.downed > 0
 	drawShop()
+end
+
+-- "+10" rises next to the money; pickups close together are added up.
+function Hud.gain(amount: number)
+	pendingGain += amount
+	Sounds.play("coin")
+	local old = popups:FindFirstChildOfClass("TextLabel")
+	if old then
+		old.Text = "+" .. pendingGain
+		return
+	end
+	pendingGain = amount
+	local popup = Ui.label(popups, "+" .. amount, UDim2.fromScale(1, 0), UDim2.fromScale(0, 0.5), 28, Ui.Gold)
+	popup.AutomaticSize = Enum.AutomaticSize.Y
+	task.spawn(function()
+		for i = 1, 12 do
+			task.wait(0.06)
+			popup.Position = UDim2.fromScale(0, 0.5 - i * 0.04)
+			popup.TextTransparency = math.max(0, (i - 8) / 4)
+		end
+		popup:Destroy()
+	end)
 end
 
 function Hud.wave(info: any)
@@ -184,36 +277,78 @@ function Hud.start(gui: ScreenGui, remote: RemoteEvent)
 	hitMark = Ui.label(root, "✕", UDim2.fromOffset(40, 40), UDim2.new(0.5, -20, 0.5, -20), 30, Ui.Red)
 	hitMark.Visible = false
 
-	waveText = Ui.label(root, "", UDim2.fromOffset(460, 34), UDim2.new(0.5, -230, 0, 6), 28)
-	subText = Ui.label(root, "", UDim2.fromOffset(460, 22), UDim2.new(0.5, -230, 0, 40), 16, Color3.fromRGB(190, 198, 214))
-	bossBar = Ui.frame(root, UDim2.fromOffset(360, 14), UDim2.new(0.5, -180, 0, 68))
+	local placed: { [string]: GuiObject } = {}
+	local function place(name: string, object: GuiObject)
+		placed[name] = object
+	end
+
+	local wavePanel = Ui.panel(root, UDim2.new(), UDim2.new())
+	place("wave", wavePanel)
+	waveText = Ui.label(wavePanel, "", UDim2.fromScale(0.96, 0.56), UDim2.fromScale(0.02, 0.02), 22)
+	subText = Ui.label(wavePanel, "", UDim2.fromScale(0.96, 0.4), UDim2.fromScale(0.02, 0.56), 14, Ui.Muted)
+	waveText.TextScaled, subText.TextScaled = true, true
+	bossBar = Ui.frame(root, UDim2.fromOffset(300, 12), UDim2.new(0.5, -150, 0, 82), Color3.fromRGB(8, 10, 16), 0.3)
 	bossFill = Ui.frame(bossBar, UDim2.fromScale(1, 1), UDim2.new(), Ui.Red, 0)
 	bossBar.Visible = false
-	powerText = Ui.label(root, "", UDim2.fromOffset(460, 24), UDim2.new(0.5, -230, 0, 88), 17, Ui.Gold)
-	toastText = Ui.label(root, "", UDim2.fromOffset(460, 50), UDim2.new(0.5, -230, 0.25, 0), 20, Ui.Gold)
-	downText = Ui.label(root, "", UDim2.fromOffset(460, 80), UDim2.new(0.5, -230, 0.62, 0), 26, Ui.Red)
+	powerText = Ui.label(root, "", UDim2.new(0.6, 0, 0, 24), UDim2.new(0.2, 0, 0, 98), 16, Ui.Gold)
+	toastText = Ui.label(root, "", UDim2.new(0.6, 0, 0, 50), UDim2.new(0.2, 0, 0.27, 0), 19, Ui.Gold)
+	downText = Ui.label(root, "", UDim2.new(0.6, 0, 0, 80), UDim2.new(0.2, 0, 0.6, 0), 24, Ui.Red)
 
-	local bar = Ui.frame(root, UDim2.fromOffset(230, 18), UDim2.new(0, 14, 1, -52))
-	health = Ui.frame(bar, UDim2.fromScale(1, 1), UDim2.new(), Ui.Red, 0)
-	local armorBar = Ui.frame(root, UDim2.fromOffset(230, 7), UDim2.new(0, 14, 1, -30))
-	armor = Ui.frame(armorBar, UDim2.fromScale(0, 1), UDim2.new(), Color3.fromRGB(90, 160, 255), 0)
-	healthText = Ui.label(root, "", UDim2.fromOffset(230, 22), UDim2.new(0, 14, 1, -76), 16)
-	ammoText = Ui.label(root, "", UDim2.fromOffset(220, 56), UDim2.new(1, -234, 1, -72), 20)
+	local healthPanel = Ui.panel(root, UDim2.new(), UDim2.new())
+	place("health", healthPanel)
+	healthText = Ui.label(healthPanel, "", UDim2.fromScale(0.92, 0.44), UDim2.fromScale(0.05, 0.04), 16)
+	healthText.TextXAlignment = Enum.TextXAlignment.Left
+	healthText.TextScaled = true
+	health = Ui.bar(healthPanel, UDim2.fromScale(0.9, 0.24), UDim2.fromScale(0.05, 0.52), Ui.Red)
+	armor = Ui.bar(healthPanel, UDim2.fromScale(0.9, 0.1), UDim2.fromScale(0.05, 0.82), Ui.Blue)
+
+	local ammoPanel = Ui.panel(root, UDim2.new(), UDim2.new())
+	place("ammo", ammoPanel)
+	gunText = Ui.label(ammoPanel, "", UDim2.fromScale(0.94, 0.3), UDim2.fromScale(0.03, 0.03), 13, Ui.Muted)
+	ammoText = Ui.label(ammoPanel, "", UDim2.fromScale(0.5, 0.64), UDim2.fromScale(0, 0.33), 34)
+	reserveText = Ui.label(ammoPanel, "", UDim2.fromScale(0.46, 0.45), UDim2.fromScale(0.52, 0.46), 18, Ui.Muted)
 	ammoText.TextXAlignment = Enum.TextXAlignment.Right
-	cashText = Ui.label(root, "", UDim2.fromOffset(160, 50), UDim2.new(1, -174, 0, 8), 19, Ui.Green)
-	cashText.TextXAlignment = Enum.TextXAlignment.Right
+	reserveText.TextXAlignment = Enum.TextXAlignment.Left
+	gunText.TextScaled, ammoText.TextScaled = true, true
 
-	shopWindow, shopBody = Ui.window(root, "WAFFEN & VORRÄTE", 500, 420)
+	reloadBox = Ui.panel(root, UDim2.fromOffset(170, 40), UDim2.new(0.5, -85, 0.5, 30))
+	Ui.label(reloadBox, "LÄDT NACH …", UDim2.new(1, 0, 0, 22), UDim2.fromOffset(0, 2), 14)
+	reloadFill = Ui.bar(reloadBox, UDim2.new(1, -20, 0, 8), UDim2.fromOffset(10, 27), Ui.Gold)
+	reloadBox.Visible = false
+
+	local cashPanel = Ui.panel(root, UDim2.new(), UDim2.new())
+	place("cash", cashPanel)
+	cashText = Ui.label(cashPanel, "$0", UDim2.fromScale(0.92, 0.86), UDim2.fromScale(0.04, 0.07), 22, Ui.Gold)
+	cashText.TextScaled = true
+	popups = Ui.frame(root, UDim2.fromOffset(130, 60), UDim2.new(1, -140, 0, 60), Ui.Dark, 1)
+
+	shopWindow, shopBody = Ui.window(root, "ARSENAL", 540, 420)
+	shopBody.Position, shopBody.Size = UDim2.fromOffset(10, 94), UDim2.new(1, -20, 1, -102)
+	local tabs: { [string]: TextButton } = {}
+	local function show(page: string)
+		tab, drawnShop = page, ""
+		for id, button in tabs do
+			button.BackgroundColor3 = if id == page then Ui.Blue else Ui.Card
+		end
+		drawShop()
+	end
+	for i, page in { { "weapons", "WAFFEN" }, { "upgrades", "UPGRADES" }, { "supplies", "VORRÄTE" } } do
+		tabs[page[1]] = Ui.button(shopWindow, page[2], UDim2.new(0.333, -10, 0, 36), UDim2.new((i - 1) * 0.333, 10, 0, 50), Ui.Card, function()
+			show(page[1])
+		end)
+	end
 	local function toggleShop()
 		if shopButton.Visible then
 			shopWindow.Visible = not shopWindow.Visible
-			drawShop()
+			show(tab)
 		end
 	end
-	shopButton = Ui.button(root, "SHOP [B]", UDim2.fromOffset(120, 42), UDim2.new(0, 14, 0.35, 0), Color3.fromRGB(150, 100, 30), toggleShop)
-	readyButton = Ui.button(root, "BEREIT [V]", UDim2.fromOffset(120, 42), UDim2.new(0, 14, 0.35, 50), Ui.Green, function()
+	shopButton = Ui.button(root, "SHOP [B]", UDim2.new(), UDim2.new(), Color3.fromRGB(176, 118, 36), toggleShop)
+	place("shop", shopButton)
+	readyButton = Ui.button(root, "BEREIT [V]", UDim2.new(), UDim2.new(), Ui.Green, function()
 		action:FireServer("ready")
 	end)
+	place("ready", readyButton)
 	shopButton.Visible, readyButton.Visible = false, false
 	reviveButton = Ui.button(root, "SOFORT AUFSTEHEN", UDim2.fromOffset(220, 40), UDim2.new(0.5, -110, 0.62, 88), Ui.Gold, function()
 		action:FireServer("robux", "revive")
@@ -266,34 +401,89 @@ function Hud.start(gui: ScreenGui, remote: RemoteEvent)
 		end
 	end)
 
-	if UserInputService.TouchEnabled then
-		local function pad(text: string, x: number, y: number, size: number, color: Color3, run: () -> ()): TextButton
-			local b = Ui.button(root, text, UDim2.fromOffset(size, size), UDim2.new(1, x, 1, y), color, run)
-			b.BackgroundTransparency = 0.35
-			return b
+	local touch = UserInputService.TouchEnabled
+	if touch then
+		shopButton.Text, readyButton.Text = "SHOP", "BEREIT"
+		local function round(object: GuiObject)
+			local c = object:FindFirstChildOfClass("UICorner") :: UICorner
+			c.CornerRadius = UDim.new(0.5, 0)
 		end
-		local fire = pad("FEUER", -190, -190, 88, Ui.Red, function() end)
-		fire.InputBegan:Connect(function(input)
-			if input.UserInputType == Enum.UserInputType.Touch then
+		local function pad(name: string, text: string, color: Color3, run: () -> ())
+			local b = Ui.button(root, text, UDim2.new(), UDim2.new(), color, run)
+			b.BackgroundTransparency = 0.2
+			b.TextScaled = true
+			local limit = Instance.new("UITextSizeConstraint")
+			limit.MaxTextSize = 18
+			limit.Parent = b
+			round(b)
+			place(name, b)
+		end
+		-- The fire button does not swallow the finger, so dragging on it still turns the camera.
+		local fire = Ui.frame(root, UDim2.new(), UDim2.new(), Ui.Red, 0.2)
+		fire.Active = false
+		round(fire)
+		place("fire", fire)
+		Ui.label(fire, "FEUER", UDim2.fromScale(1, 1), UDim2.new(), 20)
+		local finger: InputObject? = nil
+		UserInputService.InputBegan:Connect(function(input)
+			if input.UserInputType ~= Enum.UserInputType.Touch or finger or not root.Visible or shopWindow.Visible then
+				return
+			end
+			local center = fire.AbsolutePosition + fire.AbsoluteSize / 2
+			if (Vector2.new(input.Position.X, input.Position.Y) - center).Magnitude <= fire.AbsoluteSize.X / 2 + 6 then
+				finger = input
+				fire.BackgroundTransparency = 0
 				Weapons.trigger(true)
 			end
 		end)
-		fire.InputEnded:Connect(function()
-			Weapons.trigger(false)
+		UserInputService.InputEnded:Connect(function(input)
+			if input == finger then
+				finger = nil
+				fire.BackgroundTransparency = 0.2
+				Weapons.trigger(false)
+			end
 		end)
 		local aim = false
-		pad("ZIEL", -96, -230, 62, Ui.Card, function()
+		pad("aim", "ZIELEN", Ui.Card, function()
 			aim = not aim
 			Weapons.aim(aim)
 		end)
-		pad("LADEN", -270, -130, 62, Ui.Card, Weapons.reload)
-		pad("WAFFE", -96, -154, 62, Ui.Card, Weapons.cycle)
-		pad("LICHT", -270, -204, 62, Ui.Card, flashlight)
+		pad("reload", "LADEN", Ui.Blue, Weapons.reload)
+		pad("swap", "WAFFE", Ui.Card, Weapons.cycle)
+		pad("light", "LICHT", Ui.Card, flashlight)
 	end
+
+	local function arrange()
+		local camera = workspace.CurrentCamera
+		if not camera then
+			return
+		end
+		local view: Vector2 = root.AbsoluteSize
+		if not view or view.X <= 0 then
+			view = camera.ViewportSize
+		end
+		for name, r in Layout.compute(view.X, view.Y) do
+			local object = placed[name]
+			if object then
+				object.Position, object.Size = UDim2.fromOffset(r.x, r.y), UDim2.fromOffset(r.w, r.h)
+			end
+		end
+	end
+	arrange()
+	root:GetPropertyChangedSignal("AbsoluteSize"):Connect(arrange)
 
 	RunService.RenderStepped:Connect(function(dt)
 		now += dt
 		hitMark.Visible = now < hitUntil
+		if shownCash < targetCash then
+			shownCash = math.min(targetCash, shownCash + math.max(1, (targetCash - shownCash) * dt * 8))
+		end
+		cashText.Text = "$" .. math.floor(shownCash)
+		local progress = Weapons.progress()
+		reloadBox.Visible = progress ~= nil
+		if progress then
+			reloadFill.Size = UDim2.fromScale(progress, 1)
+		end
 		toastText.Visible = now < toastUntil
 		hurtAlpha = math.max(0, hurtAlpha - dt * 1.4)
 		local low = if state and state.health < state.maxHealth * 0.3 and not state.dead then 0.18 else 0

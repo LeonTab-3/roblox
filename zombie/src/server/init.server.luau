@@ -31,6 +31,8 @@ local function enter(player: Player)
 	end
 	player.CharacterAdded:Connect(function(character)
 		local h = character:WaitForChild("Humanoid") :: Humanoid
+		h.UseJumpPower = true
+		h.JumpPower, h.JumpHeight = 0, 0
 		h.Died:Connect(function()
 			task.wait(3)
 			if player.Parent == Players then

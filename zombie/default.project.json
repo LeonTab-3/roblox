@@ -6,6 +6,7 @@
     "ServerScriptService": { "$className": "ServerScriptService", "Server": { "$path": "src/server" } },
     "StarterPlayer": {
       "$className": "StarterPlayer",
+      "$properties": { "CharacterUseJumpPower": true, "CharacterJumpPower": 0, "CharacterJumpHeight": 0 },
       "StarterPlayerScripts": { "$className": "StarterPlayerScripts", "Client": { "$path": "src/client" } }
     },
     "Players": { "$className": "Players", "$properties": { "CharacterAutoLoads": false } },
@@ -15,22 +16,22 @@
       "$properties": {
         "Technology": "Future",
         "ClockTime": 0.3,
-        "Brightness": 1.2,
-        "Ambient": [0.16, 0.18, 0.24],
-        "OutdoorAmbient": [0.22, 0.25, 0.33],
+        "Brightness": 2.4,
+        "Ambient": [0.38, 0.4, 0.48],
+        "OutdoorAmbient": [0.52, 0.56, 0.66],
         "EnvironmentDiffuseScale": 1,
         "EnvironmentSpecularScale": 1,
         "GlobalShadows": true,
-        "ExposureCompensation": 0.25
+        "ExposureCompensation": 0.35
       },
       "Atmosphere": {
         "$className": "Atmosphere",
-        "$properties": { "Density": 0.34, "Color": [0.3, 0.34, 0.42], "Decay": [0.12, 0.14, 0.2], "Haze": 2, "Glare": 0 }
+        "$properties": { "Density": 0.22, "Color": [0.44, 0.49, 0.6], "Decay": [0.2, 0.22, 0.3], "Haze": 1, "Glare": 0 }
       },
       "Bloom": { "$className": "BloomEffect", "$properties": { "Intensity": 0.8, "Size": 28, "Threshold": 1.1 } },
       "Mood": {
         "$className": "ColorCorrectionEffect",
-        "$properties": { "Saturation": -0.18, "Contrast": 0.14, "TintColor": [0.9, 0.95, 1] }
+        "$properties": { "Saturation": -0.06, "Contrast": 0.08, "Brightness": 0.03, "TintColor": [0.93, 0.96, 1] }
       }
     },
     "SoundService": { "$className": "SoundService" }

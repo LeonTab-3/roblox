@@ -118,7 +118,88 @@ test("the server ignores cheating shots", function()
 	equal(sent("state").weapons.sniper, nil, "buying during a wave")
 end)
 
+local function nextBreak()
+	for _, difficulty in Config.Difficulties do
+		difficulty.damage = 0
+	end
+	for _ = 1, 2000 do
+		if sent("wave").phase == "intermission" then
+			break
+		end
+		if Zombies.list()[1] then
+			Zombies.list()[1].health = 1
+		end
+		shootEverything()
+	end
+	equal(sent("wave").phase, "intermission", "break")
+end
+
+local function state()
+	return sent("state")
+end
+
+test("an empty magazine reloads by itself", function()
+	nextBreak()
+	send("ready")
+	advance(5)
+	Harness.moveTo(alice, 0, 22)
+	local reloads = 0
+	for _ = 1, 40 do
+		if state().weapons.pistol.mag == 0 then
+			break
+		end
+		send("fire", { weapon = "pistol", direction = Harness.roblox.Vector3.new(0, 0, -1), hits = {} })
+		advance(0.25)
+	end
+	equal(state().weapons.pistol.mag, 0, "emptied")
+	assert(sent("reload"), "no reload started")
+	advance(2)
+	equal(state().weapons.pistol.mag, 15, "full again")
+end)
+
+test("coins lie on the ground until picked up, then count", function()
+	Harness.moveTo(alice, 0, 22)
+	local zombie = Zombies.list()[1]
+	zombie.x, zombie.z, zombie.health = 0, -5, 1
+	advance(0.3)
+	local before = state().cash
+	send("fire", { weapon = "pistol", direction = Harness.roblox.Vector3.new(0, 0, -1), hits = { { id = zombie.id, head = false } } })
+	local coin = sent("coin")
+	assert(coin and coin.value > 0, "no coin")
+	equal(state().cash, before, "paid before pickup")
+	Harness.moveTo(alice, coin.x, coin.z)
+	advance(0.3)
+	equal(state().cash, before + sent("gain").amount, "paid on pickup")
+	equal(sent("coinGone").id, coin.id, "coin removed")
+end)
+
+test("the server sells and applies upgrades", function()
+	send("upgrade", { weapon = "pistol", stat = "damage" })
+	equal(state().upgrades.pistol, nil, "during a wave")
+	nextBreak()
+	send("upgrade", { weapon = "sniper", stat = "damage" })
+	equal(state().upgrades.sniper, nil, "a gun you do not own")
+	local cash = state().cash
+	local price = Rules.upgradePrice("pistol", "mag", 0)
+	assert(cash >= price, "test needs money")
+	send("upgrade", { weapon = "pistol", stat = "mag" })
+	equal(state().cash, cash - price, "price taken")
+	equal(state().upgrades.pistol.mag, 1, "level")
+	equal(state().weapons.pistol.mag, 18, "bigger magazine")
+	send("upgrade", { weapon = "pistol", stat = "nonsense" })
+	equal(state().cash, cash - price, "unknown stat costs nothing")
+end)
+
+test("nobody can jump", function()
+	local humanoid = alice.Character:FindFirstChildOfClass("Humanoid")
+	equal(humanoid.JumpPower, 0, "jump power")
+	equal(humanoid.JumpHeight, 0, "jump height")
+end)
+
 test("going down alone ends the run and records it", function()
+	Config.Difficulties[2].damage = 1.35
+	send("ready")
+	advance(5)
 	local hurt = false
 	for _ = 1, 400 do
 		local zombie = Zombies.list()[1]
