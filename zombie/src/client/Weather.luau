@@ -51,6 +51,20 @@ function Weather.start(weak: boolean)
 	glow.Range, glow.Brightness, glow.Shadows = 24, 0.25, false
 	glow.Parent = lantern
 	local flashIn, flash = 8, 0
+	-- the camp is sunny; rain and lightning belong to the fight
+	local rain = { [sky] = true, [floor] = true }
+	local function weather()
+		local on = workspace:GetAttribute("Mode") == "match"
+		for holder in rain do
+			for _, child in holder:GetChildren() do
+				if child:IsA("ParticleEmitter") then
+					child.Enabled = on
+				end
+			end
+		end
+	end
+	weather()
+	workspace:GetAttributeChangedSignal("Mode"):Connect(weather)
 	local base = Lighting.ExposureCompensation
 	RunService.RenderStepped:Connect(function(dt)
 		local camera = workspace.CurrentCamera
@@ -62,7 +76,7 @@ function Weather.start(weak: boolean)
 		sky.CFrame = CFrame.new(at.X, at.Y + 34, at.Z)
 		floor.CFrame = CFrame.new(at.X, 0.15, at.Z)
 		flashIn -= dt
-		if flashIn <= 0 then
+		if flashIn <= 0 and workspace:GetAttribute("Mode") == "match" then
 			flashIn = random:NextNumber(9, 24)
 			flash = 0.45
 			task.delay(random:NextNumber(0.4, 1.6), function()

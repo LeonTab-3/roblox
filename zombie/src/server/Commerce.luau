@@ -15,7 +15,15 @@ local onRevive: ((Player) -> boolean)?
 -- Returns true when the action belonged to the shop.
 function Commerce.action(player: Player, name: string, data: any): boolean
 	local record = Store.get(player)
-	if name == "claim" and type(data) == "table" and type(data.tier) == "number" then
+	if name == "daily" then
+		-- only on a save that was read, so a failed load cannot hand out presents twice
+		local amount = if Store.loaded(player) then Meta.claimDaily(record, os.time() // 86400) else nil
+		if amount then
+			Net.send(player, "toast", { text = "+" .. amount .. " Hundemarken!" })
+			Store.sync(player)
+			Store.save(player)
+		end
+	elseif name == "claim" and type(data) == "table" and type(data.tier) == "number" then
 		if Meta.claim(record, data.tier, data.premium == true) then
 			Store.sync(player)
 		end

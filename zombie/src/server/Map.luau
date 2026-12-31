@@ -168,35 +168,47 @@ Map.Pads = { Vector3.new(-36, 0, -30), Vector3.new(-12, 0, -34), Vector3.new(12,
 Map.PadRadius = 8
 
 -- Returns the sign above every squad pad and the leaderboard text.
+local PORTALS = { Color3.fromRGB(70, 200, 255), Color3.fromRGB(110, 230, 120), Color3.fromRGB(255, 190, 60), Color3.fromRGB(236, 100, 200) }
+
+local function tree(x: number, z: number)
+	part(Vector3.new(2, 8, 2), CFrame.new(x, 4, z), Color3.fromRGB(122, 84, 52), Enum.Material.Wood)
+	for i, size in { 9, 7, 4 } do
+		local crown = part(Vector3.one * size, CFrame.new(x, 8 + (i - 1) * 3, z), Color3.fromRGB(86, 190, 92), Enum.Material.SmoothPlastic)
+		crown.Shape = Enum.PartType.Ball
+		crown.CanCollide = false
+	end
+end
+
+-- A sunny camp: each squad pad is a coloured gate into the fight.
 function Map.lobby(): ({ TextLabel }, TextLabel)
 	reset()
-	ground(64)
+	local floor = part(Vector3.new(128, 1, 128), CFrame.new(0, -0.5, 0), Color3.fromRGB(122, 196, 104), Enum.Material.Grass)
+	floor.Name = "Floor"
+	part(Vector3.new(16, 0.1, 70), CFrame.new(0, 0.05, 0), Color3.fromRGB(226, 212, 176), Enum.Material.Sand).CanCollide = false
+	part(Vector3.new(92, 0.1, 16), CFrame.new(0, 0.06, -30), Color3.fromRGB(226, 212, 176), Enum.Material.Sand).CanCollide = false
 	walls(64)
 	spawnPoint(0, 22)
 	local signs = {}
 	for i, at in Map.Pads do
-		local disc = part(Vector3.new(0.3, Map.PadRadius * 2, Map.PadRadius * 2), CFrame.new(at.X, 0.15, at.Z) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(70, 220, 255), Enum.Material.Neon)
+		local color = PORTALS[i]
+		local disc = part(Vector3.new(0.3, Map.PadRadius * 2, Map.PadRadius * 2), CFrame.new(at.X, 0.25, at.Z) * CFrame.Angles(0, 0, math.pi / 2), color, Enum.Material.Neon)
 		disc.Shape = Enum.PartType.Cylinder
-		disc.Transparency = 0.55
+		disc.Transparency = 0.4
 		disc.CanCollide = false
-		mirrored(Vector3.new(18, 12, 2), CFrame.new(at.X, 6, at.Z - 11), CONCRETE, Enum.Material.Concrete)
-		signs[i] = neonText("SQUAD " .. i .. "\nDraufstellen", CFrame.new(at.X, 9, at.Z - 9.8) * CFrame.Angles(0, math.pi, 0), Vector3.new(16, 6, 0.4), Color3.fromRGB(120, 230, 255))
+		for _, side in { -1, 1 } do
+			part(Vector3.new(2, 14, 2), CFrame.new(at.X + side * 9, 7, at.Z - 9), color, Enum.Material.SmoothPlastic)
+		end
+		part(Vector3.new(20, 2, 2), CFrame.new(at.X, 15, at.Z - 9), color, Enum.Material.SmoothPlastic)
+		signs[i] = neonText("SQUAD " .. i .. "\nDraufstellen", CFrame.new(at.X, 10, at.Z - 9) * CFrame.Angles(0, math.pi, 0), Vector3.new(15, 6, 0.4), color)
 	end
 	neonText("DEAD RAIN", CFrame.new(0, 24, -58) * CFrame.Angles(0, math.pi, 0), Vector3.new(60, 12, 1), Color3.fromRGB(255, 70, 60))
 	local board = neonText("BESTE ÜBERLEBENDE", CFrame.new(44, 9, 8) * CFrame.Angles(0, math.rad(90), 0), Vector3.new(24, 15, 0.6), Color3.fromRGB(255, 214, 120))
-	for _, x in { -46, 46 } do
-		for _, z in { -46, 40 } do
-			lamp(x, z, Color3.fromRGB(190, 214, 255))
-		end
+	for _, at in { { -50, -44 }, { 50, -44 }, { -52, -8 }, { 54, -16 }, { -50, 30 }, { 50, 32 }, { -28, 48 }, { 28, 48 } } do
+		tree(at[1], at[2])
 	end
 	for i, color in CONTAINERS do
-		mirrored(Vector3.new(20, 10, 9), CFrame.new(-50, 5, -36 + i * 18) * CFrame.Angles(0, math.rad(90 + i * 7), 0), color, Enum.Material.CorrodedMetal)
+		part(Vector3.new(18, 9, 9), CFrame.new(-56, 4.5, -36 + i * 18) * CFrame.Angles(0, math.rad(90), 0), color:Lerp(Color3.new(1, 1, 1), 0.2), Enum.Material.SmoothPlastic)
 	end
-	local fire = mirrored(Vector3.new(3, 3, 3), CFrame.new(0, 1.5, -2), RUST, Enum.Material.CorrodedMetal)
-	local flames = Instance.new("Fire")
-	flames.Size, flames.Heat = 7, 10
-	flames.Parent = fire
-	light(fire, Color3.fromRGB(255, 140, 50), 40, 2.5)
 	return signs, board
 end
 

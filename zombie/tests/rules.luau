@@ -14,6 +14,15 @@ local function half()
 	return 0.5
 end
 
+test("one present a day, and a streak that starts over after a gap", function()
+	local record = Meta.fresh()
+	equal(Meta.claimDaily(record, 100), 50, "first day")
+	equal(Meta.claimDaily(record, 100), nil, "only once a day")
+	equal(Meta.claimDaily(record, 101), 75, "second day in a row")
+	equal(Meta.claimDaily(record, 105), 50, "gap")
+	equal(record.tags, 175, "all presents counted")
+end)
+
 test("waves grow and end with a boss every tenth", function()
 	assert(Rules.waveSize(20, 1) > Rules.waveSize(1, 1))
 	assert(Rules.waveSize(5, 4) > Rules.waveSize(5, 1))

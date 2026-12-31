@@ -97,6 +97,9 @@ Ui.Icons = {
 	light = 116016775976577,
 	shop = 103426860940942,
 	ready = 72177431356938,
+	gift = 101381709995745,
+	pass = 119405908575230,
+	friends = 86210318992447,
 }
 
 function Ui.icon(parent: Instance, name: string, size: UDim2, position: UDim2): ImageLabel

@@ -22,6 +22,8 @@ export type Record = {
 	skin: string,
 	upgrades: { [string]: number },
 	receipts: { string },
+	daily: number,
+	streak: number,
 }
 
 Meta.Skins = {
@@ -44,6 +46,27 @@ Meta.Upgrades = {
 	{ id = "smg", name = "Start mit Vektor MP", text = "Jede Runde mit MP beginnen", max = 1, price = 900 },
 }
 
+-- One present a day; seven days in a row lead to the big one.
+Meta.Daily = { 50, 75, 100, 150, 200, 300, 500 }
+
+-- Which day of the streak can be claimed today (day = os.time() // 86400), or nil.
+function Meta.dailyDay(record: any, day: number): number?
+	if record.daily == day then
+		return nil
+	end
+	return if record.daily == day - 1 then record.streak % #Meta.Daily + 1 else 1
+end
+
+function Meta.claimDaily(record: any, day: number): number?
+	local streak = Meta.dailyDay(record, day)
+	if not streak then
+		return nil
+	end
+	record.daily, record.streak = day, streak
+	record.tags += Meta.Daily[streak]
+	return Meta.Daily[streak]
+end
+
 -- Robux items (0 would mean not on sale).
 Meta.PremiumPass = 2136050794
 Meta.Products = {
@@ -54,7 +77,7 @@ Meta.Products = {
 }
 
 function Meta.fresh(): Record
-	return { best = 0, tags = 0, kills = 0, wins = 0, xp = 0, season = Meta.Season, premium = false, free = {}, paid = {}, skins = { standard = true }, skin = "standard", upgrades = {}, receipts = {} }
+	return { best = 0, tags = 0, kills = 0, wins = 0, xp = 0, season = Meta.Season, premium = false, free = {}, paid = {}, skins = { standard = true }, skin = "standard", upgrades = {}, receipts = {}, daily = 0, streak = 0 }
 end
 
 -- Reads a save of any age without trusting its shape.
