@@ -35,13 +35,13 @@ local function rewardText(reward: Meta.Reward): string
 end
 
 local function card(parent: Instance, size: UDim2, position: UDim2, accent: Color3): Frame
-	local frame = Ui.frame(parent, size, position, accent:Lerp(Ui.Dark, 0.7), 0)
+	local frame = Ui.frame(parent, size, position, accent:Lerp(Ui.Dark, 0.42), 0)
 	local shade = Instance.new("UIGradient")
 	shade.Rotation = 90
 	shade.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(130, 130, 150))
 	shade.Parent = frame
 	local rim = Instance.new("UIStroke")
-	rim.Color, rim.Thickness, rim.Transparency = accent, 1.5, 0.35
+	rim.Color, rim.Thickness, rim.Transparency = Ui.Ink, 3, 0
 	rim.Parent = frame
 	return frame
 end
@@ -176,10 +176,10 @@ local difficultyButtons: { TextButton } = {}
 local sizeButtons: { [number]: TextButton } = {}
 
 local function mark(button: TextButton, chosen: boolean)
-	button.BackgroundTransparency = if chosen then 0 else 0.55
+	button.BackgroundTransparency = if chosen then 0 else 0.6
 	local rim = button:FindFirstChildOfClass("UIStroke")
 	if rim then
-		rim.Thickness, rim.Transparency = if chosen then 2.5 else 1, if chosen then 0 else 0.75
+		rim.Color, rim.Thickness = if chosen then Ui.White else Ui.Ink, if chosen then 3.5 else 2
 	end
 end
 
@@ -224,11 +224,7 @@ function Menus.start(gui: ScreenGui, remote: RemoteEvent)
 	end
 	-- big round buttons on the left, two by two
 	local function round(column: number, row: number, icon: string, caption: string, color: Color3, run: () -> ()): TextButton
-		local b = Ui.button(gui, "", UDim2.fromOffset(68, 68), UDim2.new(0, 12 + column * 78, 0.34, row * 78), color:Lerp(Ui.Dark, 0.72), run)
-		local ring = b:FindFirstChildOfClass("UIStroke")
-		if ring then
-			ring.Color, ring.Thickness, ring.Transparency = color, 2, 0.1
-		end
+		local b = Ui.button(gui, "", UDim2.fromOffset(68, 68), UDim2.new(0, 12 + column * 78, 0.34, row * 78), color, run)
 		Ui.icon(b, icon, UDim2.fromOffset(36, 36), UDim2.new(0.5, 0, 0.4, 0))
 		local text = Ui.label(b, caption, UDim2.new(1, -4, 0, 14), UDim2.new(0, 2, 1, -18), 11)
 		text.TextScaled = true

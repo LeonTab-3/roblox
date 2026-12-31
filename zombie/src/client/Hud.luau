@@ -414,11 +414,7 @@ function Hud.start(gui: ScreenGui, remote: RemoteEvent)
 	autoButton, autoLabel = Ui.pill(root, "reload", "AUTO: AUS", UDim2.new(), UDim2.new(), Color3.fromRGB(235, 90, 100), function()
 		autoSkip = not autoSkip
 		local accent = if autoSkip then Color3.fromRGB(90, 224, 130) else Color3.fromRGB(235, 90, 100)
-		autoButton.BackgroundColor3 = accent:Lerp(Ui.Dark, 0.62)
-		local rim = autoButton:FindFirstChildOfClass("UIStroke")
-		if rim then
-			rim.Color = accent
-		end
+		autoButton.BackgroundColor3 = accent
 		autoLabel.Text = if autoSkip then "AUTO: AN" else "AUTO: AUS"
 		if autoSkip and lastPhase == "intermission" then
 			action:FireServer("ready")
