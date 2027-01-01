@@ -151,7 +151,7 @@ local function weaponPage()
 				local fill = Ui.bar(box, UDim2.new(0.6, -12, 0, 9), UDim2.new(0.4, 0, 0, y + 3), stat[3] :: Color3)
 				fill.Size = UDim2.fromScale(math.clamp(stat[2] :: number, 0.06, 1), 1)
 			end
-			Ui.button(box, if has then "✓ GEKAUFT" else "$" .. w.price, UDim2.new(1, -16, 0, 34), UDim2.new(0, 8, 1, -41), if has then Ui.Card elseif state.cash >= w.price then Ui.Green else Ui.Red, function()
+			Ui.button(box, if has then "GEKAUFT" else "$" .. w.price, UDim2.new(1, -16, 0, 34), UDim2.new(0, 8, 1, -41), if has then Ui.Card elseif state.cash >= w.price then Ui.Green else Ui.Red, function()
 				if not has then
 					action:FireServer("buy", w.id)
 				end
@@ -160,12 +160,12 @@ local function weaponPage()
 	end
 end
 
-local SUPPLY_ICONS: { [string]: string } = { ammo = "fire", medkit = "heal", armor = "tag", turret = "aim", mine = "strike" }
+local SUPPLY_ICONS: { [string]: string } = { ammo = "ammo", medkit = "medic", armor = "shield", turret = "turret", mine = "mine" }
 
 local function supplyPage()
 	for n, supply in Config.Supplies do
 		local box = tile(n - 1, 140, Color3.fromRGB(70, 92, 170))
-		Ui.icon(box, SUPPLY_ICONS[supply.id] or "shop", UDim2.fromOffset(48, 48), UDim2.new(0.5, 0, 0, 34))
+		Ui.icon(box, SUPPLY_ICONS[supply.id] or "ammo", UDim2.fromOffset(68, 68), UDim2.new(0.5, 0, 0, 38))
 		Ui.label(box, supply.name, UDim2.new(1, -8, 0, 36), UDim2.fromOffset(4, 60), 14)
 		Ui.button(box, "$" .. supply.price, UDim2.new(1, -16, 0, 34), UDim2.new(0, 8, 1, -41), if state.cash >= supply.price then Ui.Green else Ui.Red, function()
 			action:FireServer("buy", supply.id)
@@ -247,7 +247,7 @@ function Hud.state(new: any)
 	state = new
 	health.Size = UDim2.fromScale(math.clamp(new.health / new.maxHealth, 0, 1), 1)
 	armor.Size = UDim2.fromScale(math.clamp(new.armor / 100, 0, 1), 1)
-	healthText.Text = string.format("♥ %d%s", new.health, if new.armor > 0 then "   🛡 " .. new.armor else "")
+	healthText.Text = string.format("%d%s", new.health, if new.armor > 0 then "  +" .. new.armor else "")
 	local ammo = new.weapons[new.current]
 	gunText.Text = Config.WeaponById[new.current].name
 	ammoText.Text = tostring(ammo.mag)
@@ -290,7 +290,7 @@ function Hud.gain(amount: number)
 end
 
 function Hud.wave(info: any)
-	local events: { [string]: string } = { boss = "☠ BOSSWELLE", bloodmoon = "🩸 BLUTMOND", blackout = "⚡ STROMAUSFALL" }
+	local events: { [string]: string } = { boss = "BOSSWELLE", bloodmoon = "BLUTMOND", blackout = "STROMAUSFALL" }
 	local event = events[info.event or ""]
 	if info.phase == "intermission" then
 		waveText.Text = if info.wave == 0 then "MACH DICH BEREIT" else "WELLE " .. info.wave .. " GESCHAFFT"
@@ -438,6 +438,7 @@ function Hud.start(gui: ScreenGui, remote: RemoteEvent)
 	healthText = Ui.label(healthPanel, "", UDim2.fromScale(0.88, 0.5), UDim2.fromScale(0.06, 0.17), 16)
 	healthText.TextScaled = true
 	healthText.ZIndex = 3
+	Ui.icon(healthPanel, "heart", UDim2.fromOffset(34, 34), UDim2.new(0, 20, 0, 22)).ZIndex = 4
 
 	local ammoPanel = Ui.panel(root, UDim2.new(), UDim2.new())
 	place("ammo", ammoPanel)

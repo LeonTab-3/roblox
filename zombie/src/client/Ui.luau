@@ -155,6 +155,24 @@ function Ui.button(parent: Instance, text: string, size: UDim2, position: UDim2,
 end
 
 Ui.Icons = {
+	-- painted in colour
+	tags = 101216710261064,
+	chest = 113774617859985,
+	cash = 88265745292735,
+	heart = 113428771119354,
+	shield = 125962874001661,
+	ammo = 140010988258569,
+	turret = 115079181560093,
+	mine = 90755990731794,
+	wallet = 128612861410681,
+	fit = 103757814798168,
+	damage = 123642173393714,
+	gun = 130038049422833,
+	spray = 135527258923478,
+	crown = 88565231334429,
+	check = 73994925411679,
+	skull = 130120773423312,
+	medic = 121045683164227,
 	fire = 103552903055125,
 	aim = 87293598813061,
 	reload = 111162228878885,
@@ -165,10 +183,10 @@ Ui.Icons = {
 	gift = 101381709995745,
 	pass = 119405908575230,
 	friends = 86210318992447,
-	frost = 89949782805645,
-	heal = 119374489910477,
-	strike = 115105950119357,
-	tag = 90837523940003,
+	frost = 102240739991602,
+	heal = 121045683164227,
+	strike = 71841864016633,
+	tag = 111581733251663,
 }
 
 function Ui.icon(parent: Instance, name: string, size: UDim2, position: UDim2): ImageLabel
@@ -209,6 +227,11 @@ function Ui.control(parent: Instance, icon: string, caption: string, accent: Col
 		f.BackgroundTransparency = if down then 0 else 0.22
 		picture.ImageColor3 = if down then Ui.Gold else Color3.new(1, 1, 1)
 	end
+end
+
+-- A button that shows its price: a little picture before the number.
+function Ui.price(b: TextButton, icon: string)
+	Ui.icon(b, icon, UDim2.fromOffset(24, 24), UDim2.new(0, 18, 0.5, -2))
 end
 
 -- A slow breathing, to draw the eye to the one thing worth pressing.

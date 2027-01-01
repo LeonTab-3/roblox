@@ -65,7 +65,7 @@ local function drawPass()
 	local bar = Ui.bar(head, UDim2.new(1, -28, 0, 12), UDim2.fromOffset(14, 140), Ui.Gold)
 	bar.Size = UDim2.fromScale((record.xp % Meta.XpPerTier) / Meta.XpPerTier, 1)
 	Ui.label(head, record.xp % Meta.XpPerTier .. " / " .. Meta.XpPerTier .. " XP", UDim2.new(1, 0, 0, 22), UDim2.fromOffset(0, 158), 14)
-	Ui.button(head, if record.premium then "PREMIUM ✓" else "PREMIUM\nHOLEN", UDim2.new(1, -28, 0, 60), UDim2.new(0, 14, 1, -74), Color3.fromRGB(214, 140, 30), function()
+	Ui.button(head, if record.premium then "PREMIUM AKTIV" else "PREMIUM\nHOLEN", UDim2.new(1, -28, 0, 60), UDim2.new(0, 14, 1, -74), Color3.fromRGB(214, 140, 30), function()
 		if not record.premium then
 			action:FireServer("robux", "premium")
 		end
@@ -80,18 +80,21 @@ local function drawPass()
 			local accent = if open then Ui.Green elseif premium then Ui.Gold else Ui.Blue
 			local box = card(passBody, UDim2.fromOffset(100, 146), UDim2.fromOffset(x, 32 + (row - 1) * 154), accent)
 			if reward.kind == "skin" then
-				local swatch = Ui.icon(box, "strike", UDim2.fromOffset(54, 54), UDim2.new(0.5, 0, 0, 44))
+				local swatch = Ui.icon(box, "spray", UDim2.fromOffset(62, 62), UDim2.new(0.5, 0, 0, 42))
 				swatch.ImageColor3 = skinColor(reward.skin or "")
 			else
-				Ui.icon(box, "tag", UDim2.fromOffset(52, 52), UDim2.new(0.5, 0, 0, 44)).ImageColor3 = accent
+				Ui.icon(box, if ((reward :: any).amount or 0) >= 150 then "chest" elseif ((reward :: any).amount or 0) >= 90 then "tags" else "tag", UDim2.fromOffset(62, 62), UDim2.new(0.5, 0, 0, 42))
 			end
 			local name = Ui.label(box, rewardText(reward), UDim2.new(1, -8, 0, 34), UDim2.fromOffset(4, 72), 13)
 			name.TextWrapped = true
-			Ui.button(box, if claimed then "✓" elseif open then "ABHOLEN" elseif premium and not record.premium then "PREMIUM" else "STUFE " .. i, UDim2.new(1, -12, 0, 30), UDim2.new(0, 6, 1, -36), if open then Ui.Green else Ui.Card, function()
+			local claim = Ui.button(box, if claimed then "" elseif open then "ABHOLEN" elseif premium and not record.premium then "PREMIUM" else "STUFE " .. i, UDim2.new(1, -12, 0, 30), UDim2.new(0, 6, 1, -36), if open then Ui.Green else Ui.Card, function()
 				if open then
 					action:FireServer("claim", { tier = i, premium = premium })
 				end
 			end)
+			if claimed then
+				Ui.icon(claim, "check", UDim2.fromOffset(26, 26), UDim2.fromScale(0.5, 0.45))
+			end
 		end
 	end
 end
@@ -100,21 +103,30 @@ end
 local function drawShop()
 	Ui.clear(shopBody)
 	local n = 0
-	local function item(icon: string, tint: Color3, title: string, text: string, price: string, color: Color3, run: () -> ())
+	local function item(icon: string, tint: Color3, title: string, level: string?, price: number | string, color: Color3, run: () -> ())
 		local column, row = n % 3, n // 3
 		n += 1
 		local box = card(shopBody, UDim2.new(0.333, -10, 0, 178), UDim2.new(column * 0.333, 5, 0, row * 186 + 4), tint)
-		Ui.icon(box, icon, UDim2.fromOffset(56, 56), UDim2.new(0.5, 0, 0, 40)).ImageColor3 = tint
-		local name = Ui.label(box, title, UDim2.new(1, -10, 0, 34), UDim2.fromOffset(5, 72), 15)
-		name.TextWrapped = true
-		local about = Ui.label(box, text, UDim2.new(1, -10, 0, 30), UDim2.fromOffset(5, 106), 12, Ui.Muted)
-		about.TextWrapped = true
-		Ui.button(box, price, UDim2.new(1, -16, 0, 32), UDim2.new(0, 8, 1, -38), color, run)
+		local picture = Ui.icon(box, icon, UDim2.fromOffset(88, 88), UDim2.new(0.5, 0, 0, 52))
+		if icon == "spray" then
+			picture.ImageColor3 = tint
+		end
+		if level then
+			local badge = Ui.label(box, level, UDim2.fromOffset(40, 22), UDim2.new(1, -44, 0, 4), 15, Ui.Gold)
+			badge.ZIndex = 3
+		end
+		Ui.label(box, title, UDim2.new(1, -8, 0, 40), UDim2.fromOffset(4, 98), 16)
+		local buy = Ui.button(box, if type(price) == "number" then "   " .. price else price, UDim2.new(1, -16, 0, 34), UDim2.new(0, 8, 1, -40), color, run)
+		if type(price) == "number" then
+			Ui.price(buy, "tag")
+		end
 	end
-	local icons: { [string]: string } = { cash = "shop", health = "heal", damage = "strike", revive = "friends", smg = "fire" }
+	local icons: { [string]: string } = { cash = "wallet", health = "fit", damage = "damage", revive = "heart", smg = "gun" }
+	local short: { [string]: string } = { cash = "+150 $ Startgeld", health = "+10 Leben", damage = "+4% Schaden", revive = "Schneller helfen", smg = "Start mit MP" }
+	local bags: { [string]: string } = { tags500 = "tag", tags1500 = "tags", tags5000 = "chest" }
 	for _, product in Meta.Products do
 		if product.tags > 0 then
-			item("tag", Ui.Gold, product.name, "Mit Robux", product.price .. " R$", Color3.fromRGB(46, 160, 90), function()
+			item(bags[product.key] or "tag", Ui.Gold, product.name, nil, product.price .. " R$", Color3.fromRGB(46, 160, 90), function()
 				action:FireServer("robux", product.key)
 			end)
 		end
@@ -122,7 +134,7 @@ local function drawShop()
 	for _, upgrade in Meta.Upgrades do
 		local level = record.upgrades[upgrade.id] or 0
 		local price = Meta.upgradePrice(record, upgrade.id)
-		item(icons[upgrade.id] or "pass", Color3.fromRGB(110, 170, 255), string.format("%s %d/%d", upgrade.name, level, upgrade.max), upgrade.text, if price then "☠ " .. price else "MAX", if price and record.tags >= price then Ui.Green else Ui.Card, function()
+		item(icons[upgrade.id] or "crown", Color3.fromRGB(110, 170, 255), short[upgrade.id] or upgrade.name, level .. "/" .. upgrade.max, price or "MAX", if price and record.tags >= price then Ui.Green else Ui.Card, function()
 			if price then
 				action:FireServer("metabuy", upgrade.id)
 			end
@@ -131,8 +143,8 @@ local function drawShop()
 	for _, skin in Meta.Skins do
 		local owned = record.skins[skin.id]
 		if owned or skin.price >= 0 then
-			local button = if record.skin == skin.id then "AKTIV" elseif owned then "ANLEGEN" else "☠ " .. skin.price
-			item("fire", skin.color, "Skin " .. skin.name, if owned then "Gehört dir" else "Bleibt für immer", button, if owned then Color3.fromRGB(70, 110, 180) else Ui.Green, function()
+			local button: number | string = if record.skin == skin.id then "AKTIV" elseif owned then "ANLEGEN" else skin.price
+			item("spray", skin.color, skin.name, nil, button, if owned then Color3.fromRGB(70, 110, 180) else Ui.Green, function()
 				action:FireServer("metabuy", skin.id)
 			end)
 		end
@@ -149,13 +161,14 @@ local function drawDaily()
 		local done = i < at or (not open and i == at)
 		local color = if i == open then Ui.Green elseif done then Color3.fromRGB(70, 78, 96) else Color3.fromRGB(196, 62, 66)
 		local column, row = (i - 1) % 4, (i - 1) // 4
-		local text = string.format("TAG %d\n\n☠ %d\n%s", i, amount, if done then "✓" elseif i == open then "ABHOLEN" else "")
-		local day_card = Ui.button(dailyBody, text, UDim2.new(if i == 7 then 0.5 else 0.25, -8, 0, 92), UDim2.new(column * 0.25, 4, 0, row * 100), color, function()
+		local day_card = Ui.button(dailyBody, "", UDim2.new(if i == 7 then 0.5 else 0.25, -8, 0, 92), UDim2.new(column * 0.25, 4, 0, row * 100), color, function()
 			if i == open then
 				action:FireServer("daily")
 			end
 		end)
-		day_card.TextWrapped = true
+		Ui.label(day_card, "TAG " .. i, UDim2.new(1, 0, 0, 18), UDim2.fromOffset(0, 3), 14)
+		Ui.icon(day_card, if done then "check" elseif i == 7 then "chest" elseif i >= 4 then "tags" else "tag", UDim2.fromOffset(46, 46), UDim2.new(0.5, 0, 0, 45))
+		Ui.label(day_card, if i == open then "ABHOLEN " .. amount else tostring(amount), UDim2.new(1, 0, 0, 18), UDim2.new(0, 0, 1, -24), 15, Ui.Gold)
 		if i == open then
 			Ui.pulse(day_card)
 		end
@@ -164,7 +177,7 @@ end
 
 function Menus.update(new: any)
 	record = new
-	tagsLabel.Text = string.format("☠ %d Hundemarken · Rekord: Welle %d", record.tags, record.best)
+	tagsLabel.Text = string.format("%d Hundemarken · Rekord: Welle %d", record.tags, record.best)
 	drawPass()
 	drawShop()
 	drawDaily()
@@ -255,6 +268,7 @@ function Menus.start(gui: ScreenGui, remote: RemoteEvent)
 	end)
 	local chip = Ui.panel(gui, UDim2.fromOffset(360, 36), UDim2.new(0.5, -180, 0, 8))
 	tagsLabel = Ui.label(chip, "", UDim2.fromScale(1, 1), UDim2.new(), 17, Ui.Gold)
+	Ui.icon(chip, "tag", UDim2.fromOffset(28, 28), UDim2.new(0, 18, 0.5, 0))
 	table.insert(lobbyOnly, chip)
 
 	squadPanel = Ui.frame(gui, UDim2.fromOffset(380, 236), UDim2.new(0.5, -190, 1, -248), Ui.Dark, 0.08)
@@ -275,7 +289,7 @@ function Menus.start(gui: ScreenGui, remote: RemoteEvent)
 			action:FireServer("size", size)
 		end)
 	end
-	local go = Ui.button(hostRow, "▶  JETZT STARTEN", UDim2.new(1, -6, 0, 42), UDim2.fromOffset(3, 84), Ui.Green, function()
+	local go = Ui.button(hostRow, "JETZT STARTEN", UDim2.new(1, -6, 0, 42), UDim2.fromOffset(3, 84), Ui.Green, function()
 		action:FireServer("start")
 	end)
 	go.TextSize = 18
