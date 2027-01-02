@@ -6,6 +6,7 @@ local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local I18n = require(ReplicatedStorage.Shared.I18n)
 local Coins = require(script.Coins)
 local Hud = require(script.Hud)
 local Menus = require(script.Menus)
@@ -26,6 +27,12 @@ gui.Name = "DeadRain"
 gui.ResetOnSpawn = false
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = player:WaitForChild("PlayerGui")
+
+-- everything written from here on is read in the player's language
+local gotLocale, locale = pcall(function()
+	return game:GetService("LocalizationService").RobloxLocaleId
+end)
+I18n.start(if gotLocale then locale else nil, { gui, workspace })
 
 task.spawn(function()
 	for _ = 1, 10 do

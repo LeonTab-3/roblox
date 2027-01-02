@@ -169,4 +169,24 @@ test("every zombie drops coins worth about its value", function()
 	assert(low > Rules.drop("walker", half), "jackpot")
 end)
 
+test("non-German players read English", function()
+	local I18n = context.require(shared.I18n)
+	equal(I18n.translate("WELLE 7 / 100"), "WAVE 7 / 100", "wave")
+	equal(I18n.translate("12 Hundemarken · Rekord: Welle 9"), "12 dog tags · Best: wave 9", "tags")
+	equal(I18n.translate("ETWAS KOMMT IN 3 WELLEN …"), "SOMETHING COMES IN 3 WAVES …", "boss")
+	equal(I18n.translate("+50% Schaden"), "+50% damage", "percent")
+	equal(I18n.translate("Alice"), "Alice", "names stay")
+	for _, list in { Config.Weapons, Config.Upgrades, Config.Supplies, Config.Perks, Config.PowerUps } do
+		for _, entry in list do
+			local out = I18n.translate(entry.name)
+			assert(not string.find(out, "[ÄÖÜäöüß]"), "still German: " .. out)
+		end
+	end
+	for _, perk in Config.Perks do
+		local out = I18n.translate(perk.name .. "\n\n" .. perk.text)
+		assert(out ~= perk.name .. "\n\n" .. perk.text, "not translated: " .. perk.text)
+		assert(not string.find(out, "Schaden") and not string.find(out, "schneller") and not string.find(out, " pro "), out)
+	end
+end)
+
 process.exit(if Harness.finish() then 0 else 1)
