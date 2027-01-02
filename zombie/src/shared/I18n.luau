@@ -41,6 +41,8 @@ local EXACT: { [string]: string } = {
 	["Du liegst am Boden! Ein Teammitglied muss zu dir kommen."] = "You are down! A teammate has to reach you.",
 	["Versorgungshubschrauber: Munition und Weste aufgefüllt!"] = "Supply drop: ammo and armor refilled!",
 	["Wiederbelebt!"] = "Revived!",
+	["Draufstellen"] = "Step on it",
+	["BONUS WÄHLEN"] = "PICK BONUS",
 	["Kopfschüsse machen viel mehr Schaden!"] = "Headshots do far more damage!",
 	["Jetzt im SHOP stärkere Waffen kaufen!"] = "Buy stronger guns in the SHOP now!",
 	["SKIP startet die nächste Welle sofort."] = "SKIP starts the next wave at once.",
@@ -66,7 +68,7 @@ local PARTS: { { string } } = {
 	{ "% Schaden", "% damage" }, { " Schaden", " damage" }, { " Schuss", " rounds" },
 	-- upgrade rows, squad line, pass rewards
 	{ "Schaden  ", "Damage  " }, { "Magazin  ", "Magazine  " }, { "Nachladen  ", "Reload  " }, { "Feuerrate  ", "Fire rate  " },
-	{ "Schwer  ·", "Hard  ·" }, { "Albtraum  ·", "Nightmare  ·" }, { "Toxisch", "Toxic" }, { "Blutrot", "Blood red" }, { "Waldtarn", "Forest camo" }, { "Wüstensand", "Desert" },
+	{ "· Schwer ·", "· Hard ·" }, { "· Albtraum ·", "· Nightmare ·" }, { "Schwer  ·", "Hard  ·" }, { "Albtraum  ·", "Nightmare  ·" }, { "Toxisch", "Toxic" }, { "Blutrot", "Blood red" }, { "Waldtarn", "Forest camo" }, { "Wüstensand", "Desert" },
 }
 
 local function plain(text: string): string

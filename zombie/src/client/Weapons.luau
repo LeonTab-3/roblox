@@ -29,6 +29,7 @@ local cooldown, reloadUntil, kick, swap, now = 0, 0, 0, 0, 0
 local reloadTime = 1
 local reloadToken = 0
 local predicted = 0
+local serverGun, serverMag, lastShot = "", 0, 0
 local enabled = false
 -- Over the shoulder or first person. Either way you aim with the crosshair and fire yourself.
 Weapons.thirdPerson = true
@@ -149,6 +150,7 @@ local function shoot()
 		return
 	end
 	predicted -= 1
+	lastShot = os.clock()
 	cooldown = now + 1 / Rules.stats(w.id, state.upgrades and state.upgrades[w.id], state.perks or {}).rate
 	local view = camera.CFrame
 	local tip = camera.CFrame * (CFrame.new(0.55, -0.55, -1.4) * CFrame.new(muzzle))
@@ -222,7 +224,15 @@ end
 function Weapons.update(new: any)
 	state = new
 	local ammo = new.weapons[new.current]
-	predicted = if ammo then ammo.mag else 0
+	-- While shooting, the server's count lags behind ours by the shots still on their way:
+	-- only a refill (its number going up), another gun or a pause is taken as it is.
+	local mag = if ammo then ammo.mag else 0
+	if new.current ~= serverGun or mag > serverMag or os.clock() - lastShot > 0.6 then
+		predicted = mag
+	else
+		predicted = math.min(predicted, mag)
+	end
+	serverGun, serverMag = new.current, mag
 	local skin = player:GetAttribute("Skin") or "standard"
 	local key = new.current .. "/" .. tostring(skin)
 	if key ~= shownKey then

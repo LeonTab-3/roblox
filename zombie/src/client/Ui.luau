@@ -295,6 +295,22 @@ function Ui.window(parent: Instance, title: string, width: number, height: numbe
 	body.CanvasSize = UDim2.new()
 	body.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	body.Parent = window
+	-- measure again on every opening and when the phone is turned
+	window:GetPropertyChangedSignal("Visible"):Connect(function()
+		if window.Visible then
+			local full = fit()
+			scale.Scale = full * 0.85
+			TweenService:Create(scale, TweenInfo.new(0.22, Enum.EasingStyle.Back), { Scale = full }):Play()
+		end
+	end)
+	local camera = workspace.CurrentCamera
+	if camera then
+		camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+			if window.Visible then
+				scale.Scale = fit()
+			end
+		end)
+	end
 	return window, body
 end
 

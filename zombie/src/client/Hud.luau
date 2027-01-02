@@ -32,6 +32,7 @@ local shopWindow: Frame, shopBody: ScrollingFrame
 local shopButton: TextButton, readyButton: TextButton, reviveButton: TextButton
 local skipLabel: TextLabel
 local perkPanel: Frame
+local bonusButton: TextButton
 local overPanel: Frame
 local overText: TextLabel
 local state: any = nil
@@ -321,6 +322,12 @@ function Hud.wave(info: any)
 	if info.phase == "intermission" and lastPhase ~= "intermission" and autoSkip then
 		action:FireServer("ready")
 	end
+	-- a break opens the waiting choice by itself; a new run forgets it
+	if info.phase == "intermission" and bonusButton.Visible then
+		bonusButton.Visible, perkPanel.Visible = false, true
+	elseif info.phase == "over" then
+		bonusButton.Visible, perkPanel.Visible = false, false
+	end
 	lastPhase = info.phase
 	if info.phase == "over" then
 		reviveButton.Visible = false
@@ -374,13 +381,15 @@ end
 
 function Hud.perks(offer: { string })
 	Ui.clear(perkPanel)
-	perkPanel.Visible = true
+	-- never over the fight: while zombies are loose it waits behind a small button
+	perkPanel.Visible = lastPhase ~= "wave"
+	bonusButton.Visible = lastPhase == "wave"
 	Ui.label(perkPanel, "WÄHLE EINEN BONUS", UDim2.new(1, 0, 0, 30), UDim2.fromOffset(0, 4), 18, Ui.Gold)
 	for i, id in offer do
 		for _, perk in Config.Perks do
 			if perk.id == id then
 				local b = Ui.button(perkPanel, perk.name .. "\n\n" .. perk.text, UDim2.new(0.31, 0, 1, -46), UDim2.new(0.02 + (i - 1) * 0.325, 0, 0, 38), Color3.fromRGB(70, 48, 110), function()
-					perkPanel.Visible = false
+					perkPanel.Visible, bonusButton.Visible = false, false
 					action:FireServer("perk", id)
 				end)
 				b.Modal = true
@@ -397,6 +406,7 @@ end
 function Hud.reset()
 	powers = {}
 	perkPanel.Visible, overPanel.Visible, bossBar.Visible = false, false, false
+	bonusButton.Visible = false
 end
 
 function Hud.setMatch(on: boolean)
@@ -564,6 +574,10 @@ function Hud.start(gui: ScreenGui, remote: RemoteEvent)
 
 	perkPanel = Ui.frame(root, UDim2.fromOffset(480, 190), UDim2.new(0.5, -240, 0.5, -95))
 	perkPanel.Visible, perkPanel.ZIndex = false, 6
+	bonusButton = Ui.button(root, "BONUS WÄHLEN", UDim2.fromOffset(160, 36), UDim2.new(0.5, -80, 0, 152), Color3.fromRGB(170, 80, 255), function()
+		perkPanel.Visible = not perkPanel.Visible
+	end)
+	bonusButton.Visible = false
 	overPanel = Ui.frame(root, UDim2.fromOffset(340, 260), UDim2.new(0.5, -170, 0.5, -130))
 	overPanel.Visible, overPanel.ZIndex = false, 7
 	overText = Ui.label(overPanel, "", UDim2.new(1, -20, 0, 190), UDim2.fromOffset(10, 8), 22)
