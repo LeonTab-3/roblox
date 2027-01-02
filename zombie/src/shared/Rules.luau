@@ -185,9 +185,9 @@ function Rules.magSize(weaponId: string, stacks: number, level: number?): number
 	return math.floor(Config.WeaponById[weaponId].mag * (1 + 0.3 * stacks) * (1 + step * (level or 0)))
 end
 
-function Rules.damage(weaponId: string, head: boolean, perks: { [string]: number }, level: number?): number
+function Rules.damage(weaponId: string, head: boolean, perks: { [string]: number }, level: number?, over: number?): number
 	local step = Config.Upgrades[1].step
-	local damage = Config.WeaponById[weaponId].damage * (1 + 0.2 * (perks.damage or 0)) * (1 + step * (level or 0))
+	local damage = Config.WeaponById[weaponId].damage * (1 + 0.2 * (perks.damage or 0)) * (1 + step * (level or 0)) * (1 + Config.Overdrive.step * (over or 0))
 	if head then
 		damage *= 2.2 + 0.4 * (perks.head or 0)
 	end
@@ -201,7 +201,7 @@ function Rules.stats(weaponId: string, levels: { [string]: number }?, perks: { [
 	local w = Config.WeaponById[weaponId]
 	local own: { [string]: number } = levels or {}
 	return {
-		damage = Rules.damage(weaponId, false, perks, own.damage),
+		damage = Rules.damage(weaponId, false, perks, own.damage, own.over),
 		mag = Rules.magSize(weaponId, perks.mag or 0, own.mag),
 		reload = w.reload * (1 - Config.Upgrades[3].step * (own.reload or 0)) / (1 + 0.25 * (perks.reload or 0)),
 		rate = w.rate * (1 + Config.Upgrades[4].step * (own.rate or 0)),
@@ -209,6 +209,21 @@ function Rules.stats(weaponId: string, levels: { [string]: number }?, perks: { [
 end
 
 -- Price of the next level, nil when the gun or stat is unknown or already maxed.
+-- The price of the next overcharge, or nil while locked or at the top.
+function Rules.overdrivePrice(weaponId: string, levels: { [string]: number }?): number?
+	local w = Config.WeaponById[weaponId]
+	local own: { [string]: number } = levels or {}
+	if not w or (own.over or 0) >= Config.Overdrive.max then
+		return nil
+	end
+	for _, upgrade in Config.Upgrades do
+		if (own[upgrade.id] or 0) < Config.UpgradeLevels then
+			return nil
+		end
+	end
+	return math.max(Config.Overdrive.price, w.price) * ((own.over or 0) + 1)
+end
+
 function Rules.upgradePrice(weaponId: string, stat: string, level: number): number?
 	local w = Config.WeaponById[weaponId]
 	if not w or level >= Config.UpgradeLevels then

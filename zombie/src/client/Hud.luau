@@ -210,6 +210,16 @@ local function upgradePage()
 		end)
 		row.Position = UDim2.fromOffset(0, 48 + (n - 1) * 60)
 	end
+	local level = levels.over or 0
+	local price = Rules.overdrivePrice(chosen, levels)
+	local full = level >= Config.Overdrive.max
+	local text = if price or full then string.format("+%d%% Schaden", level * Config.Overdrive.step * 100) else "Erst alle vier voll ausbauen"
+	local row = Ui.row(shopBody, 6, "ÜBERLADEN  " .. level .. "/" .. Config.Overdrive.max, text, if price then "$" .. price elseif full then "MAX" else "GESPERRT", if not price then Ui.Card elseif state.cash >= price then Color3.fromRGB(170, 80, 255) else Ui.Red, function()
+		if price then
+			action:FireServer("upgrade", { weapon = chosen, stat = "over" })
+		end
+	end)
+	row.Position = UDim2.fromOffset(0, 48 + #Config.Upgrades * 60)
 end
 
 function drawShop()
@@ -223,6 +233,7 @@ function drawShop()
 			for _, upgrade in Config.Upgrades do
 				table.insert(parts, tostring((state.upgrades[w.id] or {})[upgrade.id] or 0))
 			end
+			table.insert(parts, tostring((state.upgrades[w.id] or {}).over or 0))
 		end
 	end
 	local key = table.concat(parts, "/")

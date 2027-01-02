@@ -147,6 +147,17 @@ test("upgrades make a gun better, up to a limit", function()
 	equal(#Config.Weapons, 8, "weapons")
 end)
 
+test("a fully upgraded gun can be overcharged, at a growing price", function()
+	local full = { damage = 5, mag = 5, reload = 5, rate = 5 }
+	equal(Rules.overdrivePrice("lmg", { damage = 5, mag = 5, reload = 5 }), nil, "locked")
+	equal(Rules.overdrivePrice("lmg", full), 7500, "first")
+	full.over = 1
+	equal(Rules.overdrivePrice("lmg", full), 15000, "second")
+	assert(Rules.stats("lmg", full, {}).damage > Rules.stats("lmg", { damage = 5 }, {}).damage, "hits harder")
+	full.over = Config.Overdrive.max
+	equal(Rules.overdrivePrice("lmg", full), nil, "top")
+end)
+
 test("every zombie drops coins worth about its value", function()
 	for _, kind in Config.Zombies do
 		local value = Rules.drop(kind.id, half)

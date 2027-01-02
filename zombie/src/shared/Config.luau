@@ -70,6 +70,8 @@ Config.Upgrades = {
 	{ id = "rate", name = "Feuerrate", step = 0.08 },
 }
 Config.UpgradeLevels = 5
+-- The late money sink: a weapon with all four upgrades full can be overcharged further.
+Config.Overdrive = { step = 0.25, max = 10, price = 6000 }
 
 -- Coins a dead zombie leaves behind: kind.cash times a random factor, sometimes a jackpot.
 Config.DropSpread = { 0.7, 1.35 }

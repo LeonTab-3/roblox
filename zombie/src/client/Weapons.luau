@@ -177,7 +177,8 @@ local function shoot()
 			struck[id] = true
 			table.insert(hits, { id = id, head = head })
 			local level = state.upgrades and state.upgrades[w.id] and state.upgrades[w.id].damage
-			ZombieView.damage(id, Rules.damage(w.id, head, state.perks or {}, level))
+			local over = state.upgrades and state.upgrades[w.id] and state.upgrades[w.id].over
+			ZombieView.damage(id, Rules.damage(w.id, head, state.perks or {}, level, over))
 			from = point + direction * 1.5
 		end
 	end

@@ -545,7 +545,7 @@ local function fire(s: Survivor, data: any)
 		local head = hit.head == true
 		local own: { [string]: number } = s.upgrades[w.id] or {}
 		local level = own.damage
-		damageZombie(zombie, Rules.damage(w.id, head, s.perks, level), s.player, head)
+		damageZombie(zombie, Rules.damage(w.id, head, s.perks, level, own.over), s.player, head)
 	end
 	if used > 0 then
 		Net.send(s.player, "hit", { count = used })
@@ -602,7 +602,7 @@ local function improve(s: Survivor, data: any)
 	end
 	local levels = s.upgrades[id] or {}
 	local level = levels[stat] or 0
-	local price = Rules.upgradePrice(id, stat, level)
+	local price = if stat == "over" then Rules.overdrivePrice(id, levels) else Rules.upgradePrice(id, stat, level)
 	if not price then
 		return
 	end
