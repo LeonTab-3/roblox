@@ -273,7 +273,7 @@ function Hud.state(new: any)
 	downText.Text = if new.dead then "DU BIST TOT\nNächste Pause bist du wieder dabei" else ""
 	downPanel.Visible = new.downed > 0 and not new.dead
 	downTime.Text = new.downed .. "s"
-	reviveButton.Visible = new.dead or new.downed > 0
+	reviveButton.Visible = (new.dead or new.downed > 0) and lastPhase ~= "over"
 	if not downPanel.Visible then
 		giveSince = nil
 	end
@@ -322,6 +322,9 @@ function Hud.wave(info: any)
 		action:FireServer("ready")
 	end
 	lastPhase = info.phase
+	if info.phase == "over" then
+		reviveButton.Visible = false
+	end
 	if info.phase ~= "wave" then
 		bossBar.Visible = false
 	end

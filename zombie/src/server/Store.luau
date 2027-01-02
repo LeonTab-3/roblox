@@ -9,6 +9,7 @@ local Store = {}
 
 local records: { [Player]: Meta.Record } = {}
 local loaded: { [Player]: boolean } = {}
+local saving = 0
 
 local function store(): DataStore?
 	local ok, result = pcall(function()
@@ -38,9 +39,18 @@ function Store.load(player: Player)
 	local data = store()
 	local ok, saved = false, nil
 	if data then
-		ok, saved = pcall(function()
-			return data:GetAsync("p" .. player.UserId)
-		end)
+		-- one hiccup must not cost a whole session of progress
+		for attempt = 1, 3 do
+			ok, saved = pcall(function()
+				return data:GetAsync("p" .. player.UserId)
+			end)
+			if ok then
+				break
+			end
+			if attempt < 3 then
+				task.wait(attempt)
+			end
+		end
 	end
 	records[player] = Meta.restore(if ok then saved else nil)
 	loaded[player] = ok -- never overwrite a save that could not be read
@@ -61,6 +71,7 @@ function Store.save(player: Player): boolean
 	if not data or not record or not loaded[player] then
 		return false
 	end
+	saving += 1
 	local ok = pcall(function()
 		data:SetAsync("p" .. player.UserId, record)
 	end)
@@ -70,16 +81,25 @@ function Store.save(player: Player): boolean
 			(board :: OrderedDataStore):SetAsync(tostring(player.UserId), record.best)
 		end)
 	end
+	saving -= 1
 	return ok
 end
 
-function Store.finishRun(player: Player, waves: number, tags: number, kills: number, victory: boolean)
+-- Waits for saves still on their way, for a server that is closing.
+function Store.flush()
+	local waited = 0
+	while saving > 0 and waited < 25 do
+		waited += task.wait(0.2)
+	end
+end
+
+function Store.finishRun(player: Player, waves: number, tags: number, kills: number, victory: boolean, fresh: number?)
 	local record = Store.get(player)
 	record.best = math.max(record.best, waves)
 	record.tags += tags
 	record.kills += kills
 	record.wins += if victory then 1 else 0
-	record.xp += waves * 90 + kills * 6 + (if victory then 2000 else 0)
+	record.xp += (fresh or waves) * 90 + kills * 6 + (if victory then 2000 else 0)
 	Store.sync(player)
 	Store.save(player)
 end

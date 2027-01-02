@@ -25,6 +25,10 @@ export type Survivor = {
 	perks: { [string]: number },
 	offer: { string }?,
 	nextShot: number,
+	-- when each other gun may fire again; switching does not reset it
+	cooldowns: { [string]: number },
+	-- waves this run has already been rewarded for (or that were beaten before joining)
+	paid: number,
 	reloading: number,
 	reloadToken: number,
 	gearReady: { [string]: number },
@@ -45,6 +49,9 @@ local queue: { string } = {}
 local waveStart = 0
 -- waves called on top of the running one and not yet beaten
 local stacked = 0
+-- set while nobody stands: the moment the run is lost unless someone buys their way back
+local lastStand: number? = nil
+local nuking = false
 local turrets: { { x: number, z: number, owner: Player, untilTime: number, next: number } } = {}
 local mines: { { x: number, z: number, owner: Player, id: number } } = {}
 local mineId = 0
@@ -174,6 +181,8 @@ local function newSurvivor(player: Player): Survivor
 		perks = {},
 		offer = nil,
 		nextShot = 0,
+		cooldowns = {},
+		paid = 0,
 		reloading = 0,
 		reloadToken = 0,
 		gearReady = {},
@@ -200,13 +209,26 @@ local function revive(s: Survivor, share: number)
 	push(s)
 end
 
+-- Waves fully beaten so far.
+local function beaten(): number
+	return if phase == "wave" then math.max(0, wave - 1 - stacked) else wave
+end
+
+local function payOut(player: Player, s: Survivor, waves: number, victory: boolean): number
+	local fresh = math.max(0, waves - s.paid)
+	local tags = Rules.tags(math.max(waves, s.paid), difficulty) - Rules.tags(s.paid, difficulty)
+	s.paid = math.max(s.paid, waves)
+	task.spawn(Store.finishRun, player, waves, tags, s.kills, victory, fresh)
+	s.kills = 0
+	return tags
+end
+
 local function finish(victory: boolean)
 	local waves = if victory then wave else math.max(0, wave - 1 - stacked)
 	for player, s in survivors do
-		local tags = Rules.tags(waves, difficulty)
-		Net.send(player, "over", { waves = waves, tags = tags, kills = s.kills, victory = victory })
-		task.spawn(Store.finishRun, player, waves, tags, s.kills, victory)
-		s.kills = 0
+		local kills = s.kills
+		local tags = payOut(player, s, waves, victory)
+		Net.send(player, "over", { waves = waves, tags = tags, kills = kills, victory = victory })
 	end
 end
 
@@ -342,7 +364,7 @@ local function damageZombie(zombie: Zombies.Zombie, amount: number, owner: Playe
 		Net.all("drop", { id = dropId, x = zombie.x, z = zombie.z, kind = kind.id })
 	end
 	if zombie.kind == "exploder" then
-		explode(zombie.x, zombie.z, 11, 160, owner, Config.ZombieById.exploder.damage)
+		explode(zombie.x, zombie.z, 11, 160, owner, if nuking then 0 else Config.ZombieById.exploder.damage)
 	end
 end
 
@@ -390,6 +412,9 @@ local function offerPerks(s: Survivor)
 end
 
 local function startWave()
+	for _, s in survivors do
+		s.voted = false
+	end
 	waveStart = now
 	stacked = 0
 	wave += 1
@@ -404,6 +429,11 @@ end
 local function canSkip(): boolean
 	if phase == "intermission" then
 		return true
+	end
+	for _, s in survivors do
+		if s.dead then
+			return false -- they only come back in a break
+		end
 	end
 	return phase == "wave" and wave ~= Config.Goal and now - waveStart >= Config.SkipCooldown and #queue + Zombies.count() < Config.SkipBacklog
 end
@@ -446,8 +476,8 @@ local function startIntermission(seconds: number)
 			offerPerks(s)
 		end
 		-- every wave just beaten pays, also those that were skipped into each other
-		for beaten = math.max(1, wave - stacked), wave do
-			s.cash += 60 + beaten * 6
+		for won = math.max(1, wave - stacked), wave do
+			s.cash += 60 + won * 6
 		end
 		push(s)
 	end
@@ -515,7 +545,8 @@ local function fire(s: Survivor, data: any)
 	ammo.mag -= 1
 	local from = position(s.player)
 	local direction = data.direction
-	if not from or typeof(direction) ~= "Vector3" or direction.Magnitude < 0.5 then
+	-- written so that NaN and absurd vectors fail too
+	if not from or typeof(direction) ~= "Vector3" or not (direction.Magnitude >= 0.5 and direction.Magnitude < 2) then
 		return
 	end
 	local flat = Vector3.new(direction.X, 0, direction.Z)
@@ -538,7 +569,7 @@ local function fire(s: Survivor, data: any)
 			continue
 		end
 		local slack = 0.9 - Config.ZombieById[zombie.kind].scale * 2 / math.max(distance, 1)
-		if distance > 8 and flat.Magnitude > 0.2 and flat.Unit:Dot(offset.Unit) < slack then
+		if distance > 8 and (flat.Magnitude <= 0.2 or flat.Unit:Dot(offset.Unit) < slack) then
 			continue
 		end
 		used += 1
@@ -701,9 +732,10 @@ function Match.action(player: Player, name: string, data: any)
 	elseif name == "reload" then
 		reload(s)
 	elseif name == "equip" and type(data) == "string" and s.weapons[data] and data ~= s.current then
+		s.cooldowns[s.current] = s.nextShot
 		s.current, s.reloading = data, 0
 		s.reloadToken += 1
-		s.nextShot = now + 0.25
+		s.nextShot = math.max(now + 0.25, s.cooldowns[data] or 0)
 		push(s)
 		reloadIfEmpty(s)
 	elseif name == "upgrade" then
@@ -793,11 +825,13 @@ local function collect(kind: string, collector: Player)
 				push(s)
 			end
 		else
+			nuking = true
 			for _, zombie in table.clone(Zombies.list()) do
 				if zombie.kind ~= "boss" then
 					damageZombie(zombie, math.huge, collector, false)
 				end
 			end
+			nuking = false
 			Net.all("fx", { name = "nuke", x = 0, z = 0, radius = 60 })
 		end
 	end
@@ -872,6 +906,7 @@ local function reset()
 	queue, turrets, mines, drops, boosts, coins = {}, {}, {}, {}, {}, {}
 	wave = 0
 	stacked = 0
+	lastStand = nil
 	Net.all("reset", true)
 	for player in survivors do
 		survivors[player] = newSurvivor(player)
@@ -893,6 +928,9 @@ function Match.step(dt: number)
 		return
 	end
 	if phase == "intermission" then
+		if not next(survivors) then
+			return
+		end
 		coinCheck()
 		local before = math.ceil(clock)
 		clock -= dt
@@ -906,7 +944,14 @@ function Match.step(dt: number)
 
 	downedPlayers(dt)
 	coinCheck()
-	if next(survivors) and not anyoneStanding() then
+	if not next(survivors) or anyoneStanding() then
+		lastStand = nil
+	else
+		lastStand = lastStand or now + Config.LastStand
+		if now < (lastStand :: number) then
+			return
+		end
+		lastStand = nil
 		phase, clock = "over", 20
 		finish(false)
 		Zombies.clear()
@@ -983,6 +1028,7 @@ function Match.join(player: Player, chosen: number?)
 	end
 	local s = newSurvivor(player)
 	survivors[player] = s
+	s.paid = beaten() -- waves from before joining are not theirs
 	-- Late joiners wait for the next break so they cannot be used as fresh lives.
 	if phase == "wave" then
 		s.dead = true
@@ -1029,6 +1075,10 @@ function Match.respawn(player: Player)
 end
 
 function Match.leave(player: Player)
+	local s = survivors[player]
+	if s and wave > 0 and phase ~= "over" then
+		payOut(player, s, beaten(), false)
+	end
 	survivors[player] = nil
 end
 

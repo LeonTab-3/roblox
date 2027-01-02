@@ -26,10 +26,12 @@ function Commerce.action(player: Player, name: string, data: any): boolean
 	elseif name == "claim" and type(data) == "table" and type(data.tier) == "number" then
 		if Meta.claim(record, data.tier, data.premium == true) then
 			Store.sync(player)
+			task.spawn(Store.save, player)
 		end
 	elseif name == "metabuy" and type(data) == "string" then
 		if Meta.buy(record, data) then
 			Store.sync(player)
+			task.spawn(Store.save, player) -- saved before a teleport can read the old record
 		else
 			Net.send(player, "toast", { text = "Nicht genug Hundemarken." })
 		end

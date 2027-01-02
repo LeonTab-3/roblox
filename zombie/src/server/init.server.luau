@@ -102,4 +102,5 @@ game:BindToClose(function()
 	for _, player in Players:GetPlayers() do
 		Store.save(player)
 	end
+	Store.flush() -- the last player's save may still be running
 end)
