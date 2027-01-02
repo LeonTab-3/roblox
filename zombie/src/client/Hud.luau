@@ -90,7 +90,7 @@ local function gunPicture(parent: Instance, id: string, size: UDim2, position: U
 	local view = Instance.new("ViewportFrame")
 	view.Size, view.Position = size, position
 	view.BackgroundTransparency = 1
-	view.Ambient, view.LightColor = Color3.fromRGB(190, 190, 205), Color3.new(1, 1, 1)
+	view.Ambient, view.LightColor = Color3.fromRGB(235, 235, 250), Color3.new(1, 1, 1)
 	view.LightDirection = Vector3.new(-1, -1, -0.4)
 	view.Parent = parent
 	local model, parts = Rig.gun(id)
@@ -103,7 +103,9 @@ local function gunPicture(parent: Instance, id: string, size: UDim2, position: U
 		end
 		entry.part.CFrame = entry.offset
 		local z = (entry.offset.Position :: Vector3).Z
-		local half = (entry.part.Size :: Vector3).Z / 2
+		-- how far the part reaches along the barrel, also when it is turned
+		local box, turn = entry.part.Size :: Vector3, entry.offset :: CFrame
+		local half = (math.abs(turn.RightVector.Z) * box.X + math.abs(turn.UpVector.Z) * box.Y + math.abs(turn.LookVector.Z) * box.Z) / 2
 		low = math.min(low, z - half)
 		high = math.max(high, z + half)
 	end

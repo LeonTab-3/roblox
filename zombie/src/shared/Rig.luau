@@ -231,20 +231,50 @@ function Rig.gun(id: string): (Model, { { part: BasePart, offset: CFrame, mag: b
 		add(Vector3.new(0.2, 0.34, 0.2), Vector3.new(0, -0.34, 0.08), dark)
 		parts[#parts].mag = true
 		if id == "magnum" then
-			add(Vector3.new(0.5, 0.36, 0.36), Vector3.new(0, 0.2, -0.3), steel, Enum.Material.Metal, CFrame.Angles(0, math.rad(90), 0), Enum.PartType.Cylinder)
+			add(Vector3.new(0.5, 0.52, 0.52), Vector3.new(0, 0.18, -0.3), Color3.fromRGB(176, 180, 190), Enum.Material.Metal, CFrame.Angles(0, math.rad(90), 0), Enum.PartType.Cylinder)
+			add(Vector3.new(0.3, 0.5, 0.34), Vector3.new(0, -0.22, 0.08), wood, Enum.Material.Wood, CFrame.Angles(math.rad(22), 0, 0))
+			add(Vector3.new(0.16, 0.12, 1.2), Vector3.new(0, 0.12, -0.9), steel)
 		end
 	else
 		add(Vector3.new(0.26, 0.42, 0.9), Vector3.new(0, 0.08, 0.85), if id == "shotgun" then wood else dark, Enum.Material.Wood)
-		add(Vector3.new(0.24, if id == "lmg" then 0.5 else 0.7, if id == "lmg" then 0.6 else 0.28), Vector3.new(0, -0.28, -0.55), dark)
+		-- what goes into the gun is its shape at a glance
+		local along = CFrame.Angles(0, math.rad(90), 0)
+		if id == "smg" then
+			add(Vector3.new(0.18, 0.95, 0.22), Vector3.new(0, -0.42, -0.6), dark)
+		elseif id == "rifle" then
+			add(Vector3.new(0.22, 0.75, 0.3), Vector3.new(0, -0.32, -0.68), steel, nil, CFrame.Angles(math.rad(-18), 0, 0))
+		elseif id == "lmg" then
+			add(Vector3.new(0.5, 0.55, 0.65), Vector3.new(0, -0.3, -0.62), Color3.fromRGB(70, 98, 52))
+		elseif id == "autoshotgun" then
+			add(Vector3.new(0.42, 0.72, 0.72), Vector3.new(0, -0.34, -0.62), dark, nil, nil, Enum.PartType.Cylinder)
+		elseif id == "shotgun" then
+			add(Vector3.new(0.2, 0.3, 0.3), Vector3.new(0, 0.02, -0.5), Color3.fromRGB(190, 50, 40))
+		else
+			add(Vector3.new(0.24, 0.4, 0.34), Vector3.new(0, -0.16, -0.55), dark)
+		end
 		parts[#parts].mag = true
+		if id == "shotgun" then
+			add(Vector3.new(1.6, 0.14, 0.14), Vector3.new(0, 0.05, -1.85), steel, nil, along, Enum.PartType.Cylinder)
+		elseif id == "smg" then
+			add(Vector3.new(0.75, 0.24, 0.24), Vector3.new(0, 0.24, -1.45), steel, nil, along, Enum.PartType.Cylinder)
+		end
 	end
-	if id == "shotgun" or id == "autoshotgun" then
-		add(Vector3.new(0.34, 0.24, 0.8), Vector3.new(0, 0.06, -1.7), wood, Enum.Material.Wood)
-	elseif id == "rifle" or id == "lmg" then
+	if id == "shotgun" then
+		add(Vector3.new(0.36, 0.26, 0.8), Vector3.new(0, 0.06, -1.75), wood, Enum.Material.Wood)
+	elseif id == "autoshotgun" then
+		add(Vector3.new(0.38, 0.34, 0.9), Vector3.new(0, 0.2, -1.5), steel)
+	elseif id == "rifle" then
+		add(Vector3.new(0.36, 0.3, 0.9), Vector3.new(0, 0.18, -1.5), wood, Enum.Material.Wood)
+		add(Vector3.new(0.08, 0.1, 0.8), Vector3.new(0, 0.62, -0.25), dark)
+	elseif id == "lmg" then
 		add(Vector3.new(0.36, 0.3, 0.9), Vector3.new(0, 0.18, -1.5), dark)
+		for side = -1, 1, 2 do
+			add(Vector3.new(0.07, 0.75, 0.07), Vector3.new(side * 0.2, -0.16, -2.35), steel, nil, CFrame.Angles(math.rad(20), 0, math.rad(side * 18)))
+		end
 	elseif id == "sniper" then
-		add(Vector3.new(1, 0.26, 0.26), Vector3.new(0, 0.68, -0.3), dark, Enum.Material.Metal, CFrame.Angles(0, math.rad(90), 0), Enum.PartType.Cylinder)
-		add(Vector3.new(0.02, 0.2, 0.2), Vector3.new(0, 0.68, -0.82), Color3.fromRGB(90, 190, 255), Enum.Material.Neon, CFrame.Angles(0, math.rad(90), 0), Enum.PartType.Cylinder)
+		add(Vector3.new(1.3, 0.3, 0.3), Vector3.new(0, 0.7, -0.3), dark, Enum.Material.Metal, CFrame.Angles(0, math.rad(90), 0), Enum.PartType.Cylinder)
+		add(Vector3.new(0.02, 0.24, 0.24), Vector3.new(0, 0.7, -0.96), Color3.fromRGB(90, 190, 255), Enum.Material.Neon, CFrame.Angles(0, math.rad(90), 0), Enum.PartType.Cylinder)
+		add(Vector3.new(0.18, 0.18, 0.4), Vector3.new(0, 0.24, -length - 0.1), steel)
 	end
 	-- arms in sleeves and gloves, only seen in first person
 	local arms = #parts + 1
