@@ -9,6 +9,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local I18n = require(ReplicatedStorage.Shared.I18n)
 local Coins = require(script.Coins)
 local Hud = require(script.Hud)
+local Hints = require(script.Hints)
 local Menus = require(script.Menus)
 local Sounds = require(script.Sounds)
 local Weapons = require(script.Weapons)
@@ -176,12 +177,18 @@ local handlers: { [string]: (any) -> () } = {
 		Weapons.update(data)
 		Hud.state(data)
 	end,
-	wave = Hud.wave,
+	wave = function(info: any)
+		Hud.wave(info)
+		Hints.wave(info)
+	end,
 	match = function()
 		setMatch(true)
 		Hud.loading()
 	end,
-	meta = Menus.update,
+	meta = function(record: any)
+		Menus.update(record)
+		Hints.meta(record)
+	end,
 	squad = Menus.squad,
 	shop = Hud.shop,
 	toast = function(data)

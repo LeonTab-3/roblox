@@ -41,6 +41,10 @@ local EXACT: { [string]: string } = {
 	["Du liegst am Boden! Ein Teammitglied muss zu dir kommen."] = "You are down! A teammate has to reach you.",
 	["Versorgungshubschrauber: Munition und Weste aufgefüllt!"] = "Supply drop: ammo and armor refilled!",
 	["Wiederbelebt!"] = "Revived!",
+	["Kopfschüsse machen viel mehr Schaden!"] = "Headshots do far more damage!",
+	["Jetzt im SHOP stärkere Waffen kaufen!"] = "Buy stronger guns in the SHOP now!",
+	["SKIP startet die nächste Welle sofort."] = "SKIP starts the next wave at once.",
+	["Bleib beim Team: Am Boden hilft dir ein Freund auf."] = "Stay together: a friend can pick you up.",
 	["2er"] = "2P", ["4er"] = "4P", ["6er"] = "6P",
 	-- perk descriptions
 	["+25% schneller nachladen"] = "+25% faster reload", ["+3 HP pro Kill"] = "+3 HP per kill", ["+30 maximale HP"] = "+30 max HP",
