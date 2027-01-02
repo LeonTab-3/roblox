@@ -219,6 +219,23 @@ test("skip calls the next wave at once, even on top of a running one", function(
 	equal(sent("wave").wave, after.wave, "not twice in a row")
 end)
 
+test("beating stacked waves pays for every one of them", function()
+	local last = sent("wave")
+	equal(last.phase, "wave", "still fighting")
+	local cash = state().cash
+	for _ = 1, 400 do
+		Zombies.clear()
+		advance(0.5)
+		if sent("wave").phase == "intermission" then
+			break
+		end
+	end
+	equal(sent("wave").phase, "intermission", "cleared")
+	local one = 60 + last.wave * 6
+	local two = one + 60 + (last.wave - 1) * 6
+	assert(state().cash - cash >= two, "both waves paid, got " .. (state().cash - cash))
+end)
+
 test("abilities cost money, cool down and freeze", function()
 	send("ready")
 	advance(8)

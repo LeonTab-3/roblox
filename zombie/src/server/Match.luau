@@ -43,6 +43,8 @@ local phase = "waiting"
 local clock = 0
 local queue: { string } = {}
 local waveStart = 0
+-- waves called on top of the running one and not yet beaten
+local stacked = 0
 local turrets: { { x: number, z: number, owner: Player, untilTime: number, next: number } } = {}
 local mines: { { x: number, z: number, owner: Player, id: number } } = {}
 local mineId = 0
@@ -199,7 +201,7 @@ local function revive(s: Survivor, share: number)
 end
 
 local function finish(victory: boolean)
-	local waves = if victory then wave else math.max(0, wave - 1)
+	local waves = if victory then wave else math.max(0, wave - 1 - stacked)
 	for player, s in survivors do
 		local tags = Rules.tags(waves, difficulty)
 		Net.send(player, "over", { waves = waves, tags = tags, kills = s.kills, victory = victory })
@@ -389,6 +391,7 @@ end
 
 local function startWave()
 	waveStart = now
+	stacked = 0
 	wave += 1
 	phase = "wave"
 	queue = Rules.composition(wave, math.max(1, #Players:GetPlayers()), roll)
@@ -420,6 +423,7 @@ local function skip()
 		end
 	end
 	wave += 1
+	stacked += 1
 	waveStart = now
 	for _, kind in Rules.composition(wave, math.max(1, #Players:GetPlayers()), roll) do
 		table.insert(queue, kind)
@@ -441,12 +445,13 @@ local function startIntermission(seconds: number)
 		if wave > 0 and wave % Config.PerkEvery == 0 then
 			offerPerks(s)
 		end
-		if wave > 0 then
-			s.cash += 60 + wave * 6
+		-- every wave just beaten pays, also those that were skipped into each other
+		for beaten = math.max(1, wave - stacked), wave do
+			s.cash += 60 + beaten * 6
 		end
 		push(s)
 	end
-	if wave > 0 and wave % Config.SupplyEvery == 0 then
+	if wave > 0 and wave // Config.SupplyEvery > (wave - stacked - 1) // Config.SupplyEvery then
 		Net.all("fx", { name = "supply", x = 0, z = 22, radius = 6 })
 		for _, s in survivors do
 			for id, ammo in s.weapons do
@@ -457,6 +462,7 @@ local function startIntermission(seconds: number)
 			push(s)
 		end
 	end
+	stacked = 0
 	Net.all("shop", true)
 	announce()
 end
@@ -865,6 +871,7 @@ local function reset()
 	Zombies.clear()
 	queue, turrets, mines, drops, boosts, coins = {}, {}, {}, {}, {}, {}
 	wave = 0
+	stacked = 0
 	Net.all("reset", true)
 	for player in survivors do
 		survivors[player] = newSurvivor(player)
